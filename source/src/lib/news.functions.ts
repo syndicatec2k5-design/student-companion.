@@ -1,59 +1,84 @@
-import { createServerFn } from '@tanstack/react-start'
-
-import { fallbackNews, type NewsItem, type NewsTopic } from '@/data/fixtures'
-
-const TOPIC_QUERIES: Record<NewsTopic, string> = {
-  Funding: 'NSFAS OR bursary OR "student funding" South Africa',
-  Universities: '"South African university" OR "university" students South Africa announcement',
-  Policy: '"higher education" South Africa DHET OR "Universities South Africa" OR "higher education minister"',
-  'Student life': 'students campus South Africa residence OR SRC OR "student life"',
+const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const match = xml.match(new RegExp(`<(?:[\\w.-]+:)?${escaped}\\b[^>]*>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?${escaped}\\s*>`, 'i'))
+  return decode(match?.[1] ?? '')
 }
 
-const decode = (s: string) =>
-  s
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n)))
-    .trim()
+function parseFeed(xml: string): FeedItem[] {
+  const entries = xml.match(/<(?:item|entry)\b[\s\S]*?<\/(?:item|entry)\s*>/gi) ?? []
+  return entries.map((entry) => {
+    const linkTag = entry.match(/<link\b([^>]*)\/?\s*>/i)
+    const href = linkTag?.[1]?.match(/href=["']([^"']+)["']/i)?.[1]
+    const link = href || tag(entry, 'link')
+    return {
+      title: tag(entry, 'title'),
+      link,
+      source: tag(entry, 'source') || tag(entry, 'author') || 'News',
+      pubDate: tag(entry, 'pubDate') || tag(entry, 'published') || tag(entry, 'updated'),
+      guid: tag(entry, 'guid') || link,
+    }
+  }).filter((item) => item.title && /^https?:\/\//i.test(item.link))
+}
 
-const pick = (xml: string, tag: string) =>
-  decode(xml.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`))?.[1] ?? '')
+function feedUrls(query: string) {
+  const googleQuery = encodeURIComponent(`${query} when:30d`)
+  const bingQuery = encodeURIComponent(query)
+  return [
+    `https://news.google.com/rss/search?q=${googleQuery}&hl=en-ZA&gl=ZA&ceid=ZA:en`,
+    `https://www.bing.com/news/search?q=${bingQuery}&format=rss&setlang=en-ZA&cc=ZA`,
+  ]
+}
+
+async function fetchFeed(url: string): Promise<FeedItem[]> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  try {
+    const response = await fetch(url, {
+      headers: {
+        Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, */*',
+        'User-Agent': 'Mozilla/5.0 (compatible; StudentCompanionNews/1.0)',
+      },
+      signal: controller.signal,
+    })
+    if (!response.ok) throw new Error(`Feed returned HTTP ${response.status}`)
+    const xml = await response.text()
+    if (!xml.includes('<') || (!xml.includes('<item') && !xml.includes('<entry'))) {
+      throw new Error('Feed response was not RSS or Atom XML')
+    }
+    return parseFeed(xml)
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 async function fetchTopic(topic: NewsTopic): Promise<NewsItem[]> {
-  const url = `https://news.google.com/rss/search?q=${encodeURIComponent(
-    `${TOPIC_QUERIES[topic]} when:14d`,
-  )}&hl=en-ZA&gl=ZA&ceid=ZA:en`
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'StudentCompanion/1.0 (news reader)' },
-    signal: AbortSignal.timeout(6000),
-  })
-  if (!res.ok) throw new Error(`News feed responded ${res.status}`)
-  const xml = await res.text()
-  const items = xml.match(/<item>[\s\S]*?<\/item>/g) ?? []
-  return items.slice(0, 12).map((item, i) => {
-    const source = pick(item, 'source') || 'News'
-    let title = pick(item, 'title')
-    if (title.endsWith(` - ${source}`)) title = title.slice(0, -(source.length + 3))
-    const date = new Date(pick(item, 'pubDate'))
-    return {
-      id: `${topic}-${i}-${pick(item, 'guid').slice(-16)}`,
-      title,
-      source,
-      url: pick(item, 'link'),
-      topic,
-      published: Number.isNaN(date.getTime()) ? undefined : date.toISOString(),
+  const query = TOPIC_QUERIES[topic]
+  // Try Google News first, then Bing News if the first provider is unavailable.
+  for (const url of feedUrls(query)) {
+    try {
+      const feedItems = await fetchFeed(url)
+      if (feedItems.length) {
+        return feedItems.slice(0, 12).map((entry, index) => {
+          const source = entry.source.replace(/<[^>]*>/g, '').trim() || 'News'
+          let title = entry.title.replace(/<[^>]*>/g, '').trim()
+          if (title.endsWith(` - ${source}`)) title = title.slice(0, -(source.length + 3))
+          const date = new Date(entry.pubDate)
+          return {
+            id: `${topic}-${index}-${entry.guid.slice(-24)}`,
+            title,
+            source,
+            url: entry.link,
+            topic,
+            published: Number.isNaN(date.getTime()) ? undefined : date.toISOString(),
+          }
+        })
+      }
+    } catch (error) {
+      // Log provider failures in Cloudflare's Worker logs, then try the backup provider.
+      console.warn(`[Student Companion news] ${topic} feed failed:`, error)
     }
-  })
+  }
+  return []
 }
-
-type NewsPayload = { items: NewsItem[]; live: boolean; fetchedAt: string }
-
-let cached: { at: number; data: NewsPayload } | null = null
-const TTL = 15 * 60 * 1000
 
 /** Latest education headlines for South African students, grouped by topic. */
 export const getNews = createServerFn({ method: 'GET' }).handler(async (): Promise<NewsPayload> => {
@@ -63,21 +88,25 @@ export const getNews = createServerFn({ method: 'GET' }).handler(async (): Promi
   const results = await Promise.allSettled(topics.map(fetchTopic))
   const seen = new Set<string>()
   const items: NewsItem[] = []
-  for (const r of results) {
-    if (r.status !== 'fulfilled') continue
-    for (const item of r.value) {
-      const key = item.title.toLowerCase()
+
+  for (const result of results) {
+    if (result.status !== 'fulfilled') continue
+    for (const item of result.value) {
+      const key = item.title.toLocaleLowerCase()
       if (!item.url || seen.has(key)) continue
       seen.add(key)
       items.push(item)
     }
   }
-  items.sort((a, b) => (b.published ?? '').localeCompare(a.published ?? ''))
 
-  const data: NewsPayload =
-    items.length > 0
-      ? { items, live: true, fetchedAt: new Date().toISOString() }
-      : { items: fallbackNews, live: false, fetchedAt: new Date().toISOString() }
+  items.sort((a, b) => (b.published ?? '').localeCompare(a.published ?? ''))
+  const data: NewsPayload = {
+    items: items.length ? items : fallbackNews,
+    live: items.length > 0,
+    fetchedAt: new Date().toISOString(),
+  }
+
+  // Cache successful live responses only, so a temporary provider outage can recover quickly.
   if (data.live) cached = { at: Date.now(), data }
   return data
 })
