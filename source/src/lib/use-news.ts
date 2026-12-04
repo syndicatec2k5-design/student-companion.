@@ -1,0 +1,34 @@
+import { useEffect, useState } from 'react'
+
+import { fallbackNews, type NewsItem } from '@/data/fixtures'
+import { getNews } from '@/lib/news.functions'
+
+type NewsState =
+  | { status: 'loading'; items: NewsItem[]; live: false }
+  | { status: 'ready'; items: NewsItem[]; live: boolean; fetchedAt?: string }
+
+/** Loads headlines after first paint so pages never wait on the news feed. */
+export function useNews(): NewsState {
+  const [state, setState] = useState<NewsState>({ status: 'loading', items: [], live: false })
+  useEffect(() => {
+    let alive = true
+    getNews()
+      .then((d) => alive && setState({ status: 'ready', ...d }))
+      .catch(() => alive && setState({ status: 'ready', items: fallbackNews, live: false }))
+    return () => {
+      alive = false
+    }
+  }, [])
+  return state
+}
+
+export function timeAgo(iso?: string) {
+  if (!iso) return 'Guide'
+  const diff = Date.now() - new Date(iso).getTime()
+  const h = Math.round(diff / 3_600_000)
+  if (h < 1) return 'Just now'
+  if (h < 24) return `${h}h ago`
+  const d = Math.round(h / 24)
+  if (d < 7) return `${d}d ago`
+  return new Date(iso).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short' })
+}

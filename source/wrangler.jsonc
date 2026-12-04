@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "student-companion",
+  "main": "@tanstack/react-start/server-entry",
+  "compatibility_date": "2026-12-04",
+  "observability": {
+    "enabled": true
+  }
+}
