@@ -112,7 +112,8 @@ function Assistant() {
   const [weight, setWeight] = useState('40')
   const [target, setTarget] = useState('50')
   const [quizIndex, setQuizIndex] = useState(0)
-  const [showAnswer, setShowAnswer] = useState(false)
+  const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({})
+  const [quizSubmitted, setQuizSubmitted] = useState(false)
   const [editText, setEditText] = useState('')
   const [editPage, setEditPage] = useState('1')
   const [editX, setEditX] = useState('50')
@@ -195,7 +196,15 @@ function Assistant() {
     } finally { setBusy(false) }
   }
 
-  const quizCards = notes.split(/\r?\n+/).map((line) => line.trim()).filter((line) => line.length > 25)
+  const quizPairs = notes.split(/\r?\n+/).map((line) => line.trim()).filter(Boolean).map((line) => {
+    const match = line.match(/^(.{2,90}?)(?:\\s*:\\s*|\\s+(?:is|are|means|refers to)\\s+)(.{5,})$/i)
+    return match ? { prompt: match[1].trim(), answer: match[2].trim() } : null
+  }).filter((item): item is { prompt: string; answer: string } => Boolean(item))
+  const quizQuestions = quizPairs.map((pair, index) => {
+    const distractors = quizPairs.filter((_, i) => i !== index).map((item) => item.answer)
+    const options = [pair.answer, ...distractors.slice(0, 3)]
+    return { prompt: pair.prompt, answer: pair.answer, options: options.map((label, i) => ({ label, original: i })).sort((a, b) => ((a.original * 17 + index * 7) % 11) - ((b.original * 17 + index * 7) % 11)) }
+  }).filter((question) => question.options.length >= 2)
   const weightedTotal = Math.max(0, Math.min(100, Number(mark) || 0)) * Math.max(0, Math.min(100, Number(weight) || 0)) / 100
   const remainingWeight = 100 - Math.max(0, Math.min(100, Number(weight) || 0))
   const needed = remainingWeight > 0 ? (Number(target) - weightedTotal) / (remainingWeight / 100) : NaN
@@ -283,16 +292,31 @@ function Assistant() {
           </>
         )}
 
-        {activeTool === 'quiz' && (
-          <div className="space-y-3">
-            <label className="block text-sm font-medium" htmlFor="quiz-notes">Paste your notes (one idea or paragraph per line)</label>
-            <Textarea id="quiz-notes" rows={7} value={notes} onChange={(e) => { setNotes(e.target.value); setQuizIndex(0); setShowAnswer(false) }} placeholder="Paste your lecture notes here…" />
-            {quizCards.length > 0 && <div className="rounded-xl border p-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Flashcard {Math.min(quizIndex + 1, quizCards.length)} of {quizCards.length}</p><p className="my-4 font-semibold">{quizCards[quizIndex % quizCards.length]}</p><Button variant="outline" onClick={() => setShowAnswer(!showAnswer)}>{showAnswer ? 'Hide answer' : 'Show answer'}</Button>{showAnswer && <p className="mt-3 rounded-lg bg-secondary p-3 text-sm">Review this note and explain it in your own words. Key idea: {quizCards[quizIndex % quizCards.length]}</p>}<Button className="ml-2" onClick={() => { setQuizIndex((i) => (i + 1) % quizCards.length); setShowAnswer(false) }}>Next card</Button></div>}
-            <p className="text-xs text-muted-foreground">Flashcards are generated from your pasted lines. AI-generated quiz questions require a live AI connection.</p>
+{activeTool === 'quiz' && (
+          <div className="space-y-4">
+            <label className="block text-sm font-medium" htmlFor="quiz-notes">Paste your notes. For best results, write each definition on a separate line as “Term: definition”.</label>
+            <Textarea id="quiz-notes" rows={7} value={notes} onChange={(e) => { setNotes(e.target.value); setQuizAnswers({}); setQuizSubmitted(false) }} placeholder={"Photosynthesis: The process plants use to convert light energy into chemical energy.\nMitochondria: The organelle where most cellular respiration occurs."} />
+            {quizQuestions.length > 0 ? (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">Multiple-choice quiz · {quizQuestions.length} questions</p><span className="text-xs text-muted-foreground">{Object.keys(quizAnswers).length} answered</span></div>
+                {quizQuestions.map((question, index) => (
+                  <fieldset key={question.prompt + index} className="rounded-xl border p-4">
+                    <legend className="px-1 text-sm font-semibold">{index + 1}. What does “{question.prompt}” mean?</legend>
+                    <div className="mt-2 space-y-2">
+                      {question.options.map((option, optionIndex) => {
+                        const correct = option.label === question.answer
+                        const chosen = quizAnswers[index] === optionIndex
+                        return <label key={optionIndex} className={cn('flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm hover:border-primary', chosen && 'border-primary bg-primary/5', quizSubmitted && correct && 'border-emerald-500 bg-emerald-500/10', quizSubmitted && chosen && !correct && 'border-destructive bg-destructive/5')}><input type="radio" name={'quiz-' + index} className="mt-0.5 size-4 accent-primary" checked={chosen} disabled={quizSubmitted} onChange={() => setQuizAnswers((answers) => ({ ...answers, [index]: optionIndex }))} /><span className="flex-1">{option.label}</span>{quizSubmitted && correct && <span className="shrink-0 text-xs font-semibold text-emerald-700">Correct answer</span>}</label>
+                      })}
+                    </div>
+                    {quizSubmitted && <p className="mt-3 text-sm font-medium">{quizAnswers[index] !== undefined && question.options[quizAnswers[index]]?.label === question.answer ? 'Correct' : 'Review this definition'} — {question.answer}</p>}
+                  </fieldset>
+                ))}
+                {quizSubmitted ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-secondary p-4"><p className="font-semibold">Your score: {quizQuestions.filter((q, i) => quizAnswers[i] !== undefined && q.options[quizAnswers[i]]?.label === q.answer).length} / {quizQuestions.length}</p><Button variant="outline" onClick={() => { setQuizAnswers({}); setQuizSubmitted(false) }}>Try again</Button></div> : <Button onClick={() => setQuizSubmitted(true)} disabled={Object.keys(quizAnswers).length !== quizQuestions.length}>Check answers</Button>}
+              </div>
+            ) : <p className="rounded-lg bg-secondary p-3 text-sm text-muted-foreground">Add at least two notes written as “Term: definition” (one per line) to generate a multiple-choice quiz. Select one answer for each question, then check your answers.</p>}
           </div>
-        )}
-
-        {activeTool === 'planner' && (
+        )}        {activeTool === 'planner' && (
           <div className="space-y-4">
             <form className="grid gap-2 sm:grid-cols-[1fr_180px_auto]" onSubmit={(e) => { e.preventDefault(); if (!taskDraft.trim()) return; setTasks((t) => [...t, { id: Date.now(), title: taskDraft.trim(), date: taskDate, done: false }]); setTaskDraft('') }}>
               <input className="h-10 rounded-lg border bg-background px-3 text-sm" value={taskDraft} onChange={(e) => setTaskDraft(e.target.value)} placeholder="Module or study task" aria-label="Study task" />
