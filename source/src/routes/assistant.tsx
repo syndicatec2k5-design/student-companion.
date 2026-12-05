@@ -18,7 +18,7 @@ export const Route = createFileRoute('/assistant')({
 })
 
 type Message = { id: number; role: 'user' | 'assistant'; text: string }
-type ToolKey = 'pdf-word' | 'word-pdf' | 'reader' | 'quiz' | 'planner' | 'grades'
+type ToolKey = 'pdf-word' | 'word-pdf' | 'editor' | 'quiz' | 'planner' | 'grades'
 type DocData = { name: string; text: string; pages?: number }
 
 const availableTools = [
@@ -32,7 +32,7 @@ const availableTools = [
 const tools: { key: ToolKey; title: string; description: string; icon: typeof FileText }[] = [
   { key: 'pdf-word', title: 'PDF to Word', description: 'Extract PDF text and download an editable Word document.', icon: FileText },
   { key: 'word-pdf', title: 'Word to PDF', description: 'Convert a DOCX document into a shareable PDF.', icon: FileEdit },
-  { key: 'reader', title: 'PDF reader', description: 'Upload a PDF and read its extracted text.', icon: NotebookPen },
+  { key: 'editor', title: 'PDF editor', description: 'Add text annotations to a PDF and download your edited document.', icon: NotebookPen },
   { key: 'quiz', title: 'Notes to quizzes', description: 'Turn your notes into revision questions and flashcards.', icon: Sparkles },
   { key: 'planner', title: 'Study planner', description: 'Add modules, deadlines and revision sessions.', icon: Timer },
   { key: 'grades', title: 'Grade calculator', description: 'Calculate weighted marks and the scores you need.', icon: Calculator },
@@ -96,6 +96,10 @@ function Assistant() {
   const [target, setTarget] = useState('50')
   const [quizIndex, setQuizIndex] = useState(0)
   const [showAnswer, setShowAnswer] = useState(false)
+  const [editText, setEditText] = useState('')
+  const [editPage, setEditPage] = useState('1')
+  const [editX, setEditX] = useState('50')
+  const [editY, setEditY] = useState('100')
   const inputRef = useRef<HTMLInputElement>(null)
   const nextId = useRef(1)
   const endRef = useRef<HTMLDivElement>(null)
@@ -113,6 +117,7 @@ function Assistant() {
     try {
       if (selected.size > MAX_BYTES) throw new Error('File is larger than 20 MB.')
       const ext = selected.name.split('.').pop()?.toLowerCase()
+      if (activeTool === 'editor' && ext !== 'pdf') throw new Error('PDF Editor accepts PDF files only.')
       if (activeTool === 'pdf-word' && ext !== 'pdf') throw new Error('PDF to Word accepts PDF files only.')
       if (activeTool === 'word-pdf' && ext !== 'docx') throw new Error('Word to PDF accepts .docx files only. Save older .doc files as .docx first.')
       let result: DocData
@@ -202,7 +207,7 @@ function Assistant() {
           <Button variant="ghost" size="icon" onClick={() => { setActiveTool(null); setFile(null); setError('') }} aria-label="Close tool"><X /></Button>
         </div>
 
-        {(activeTool === 'pdf-word' || activeTool === 'word-pdf' || activeTool === 'reader') && (
+        {(activeTool === 'pdf-word' || activeTool === 'word-pdf' || activeTool === 'editor') && (
           <>
             <div
               role="button" tabIndex={0}
@@ -215,13 +220,47 @@ function Assistant() {
               {busy ? <Clock3 className="size-7 animate-spin text-primary" /> : <UploadCloud className="size-7 text-primary" />}
               <strong>{busy ? 'Processing document…' : 'Drop a file here or click to browse'}</strong>
               <span className="text-xs text-muted-foreground">
-                {activeTool === 'pdf-word' ? 'PDF files' : activeTool === 'word-pdf' ? 'DOCX files' : 'PDF, DOCX, TXT, MD or CSV'} · Max 20 MB
+                {activeTool === 'pdf-word' || activeTool === 'editor' ? 'PDF files' : 'DOCX files'} · Max 20 MB
               </span>
-              <input ref={inputRef} type="file" className="hidden" accept={activeTool === 'pdf-word' || activeTool === 'reader' ? '.pdf,.docx,.txt,.md,.csv' : '.docx'} onChange={(e) => void handleFile(e.target.files?.[0])} />
+              <input ref={inputRef} type="file" className="hidden" accept={activeTool === 'pdf-word' || activeTool === 'editor' ? '.pdf' : '.docx'} onChange={(e) => void handleFile(e.target.files?.[0])} />
             </div>
             {file && <div className="mt-3 flex items-center gap-2 rounded-lg bg-secondary p-3 text-sm"><FileText className="size-4" /><span className="min-w-0 flex-1 truncate">{file.name}</span><span className="text-xs text-muted-foreground">{file.text.length.toLocaleString()} chars</span><Button variant="ghost" size="icon" onClick={() => setFile(null)} aria-label="Remove file"><X className="size-4" /></Button></div>}
-            {file && activeTool !== 'reader' && <Button className="mt-3" onClick={() => void runConversion()} disabled={busy}><Download className="mr-2 size-4" />{activeTool === 'pdf-word' ? 'Download Word document' : 'Download PDF'}</Button>}
-            {file && activeTool === 'reader' && <div className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap rounded-xl bg-secondary/60 p-4 text-sm leading-relaxed">{file.text.slice(0, 40000)}</div>}
+            {file && activeTool !== 'editor' && <Button className="mt-3" onClick={() => void runConversion()} disabled={busy}><Download className="mr-2 size-4" />{activeTool === 'pdf-word' ? 'Download Word document' : 'Download PDF'}</Button>}
+            {file && activeTool === 'editor' && (
+              <div className="mt-4 space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="text-sm font-medium">Text to add
+                    <textarea className="mt-1 min-h-24 w-full rounded-lg border bg-background p-3" value={editText} onChange={(e) => setEditText(e.target.value)} placeholder="Type a note, correction or annotation…" />
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <label className="text-sm">Page<input className="mt-1 h-10 w-full rounded-lg border bg-background px-2" type="number" min="1" max={file.pages ?? 999} value={editPage} onChange={(e) => setEditPage(e.target.value)} /></label>
+                    <label className="text-sm">X (pt)<input className="mt-1 h-10 w-full rounded-lg border bg-background px-2" type="number" min="0" value={editX} onChange={(e) => setEditX(e.target.value)} /></label>
+                    <label className="text-sm">Y (pt)<input className="mt-1 h-10 w-full rounded-lg border bg-background px-2" type="number" min="0" value={editY} onChange={(e) => setEditY(e.target.value)} /></label>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">Adds text at the selected page and coordinates. PDF coordinates are measured in points from the bottom-left corner.</p>
+                <Button disabled={!editText.trim() || busy} onClick={async () => {
+                  setBusy(true); setError('')
+                  try {
+                    const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib')
+                    const source = inputRef.current?.files?.[0]
+                    if (!source) throw new Error('Please upload the PDF again before exporting.')
+                    const pdf = await PDFDocument.load(await source.arrayBuffer())
+                    const pageNumber = Math.floor(Number(editPage))
+                    if (!Number.isFinite(pageNumber) || pageNumber < 1 || pageNumber > pdf.getPageCount()) throw new Error('Choose a valid page number.')
+                    const page = pdf.getPage(pageNumber - 1)
+                    const font = await pdf.embedFont(StandardFonts.Helvetica)
+                    const x = Math.max(0, Number(editX) || 0)
+                    const y = Math.max(0, Number(editY) || 0)
+                    page.drawText(editText, { x, y, size: 11, font, color: rgb(0.08, 0.18, 0.28), maxWidth: Math.max(40, page.getWidth() - x - 24), lineHeight: 14 })
+                    const bytes = await pdf.save()
+                    downloadBlob(new Blob([bytes as BlobPart], { type: 'application/pdf' }), file.name.replace(/\.pdf$/i, '') + '-edited.pdf')
+                  } catch (e) { setError(e instanceof Error ? e.message : 'Could not edit this PDF.') }
+                  finally { setBusy(false) }
+                }}><Download className="mr-2 size-4" />Download edited PDF</Button>
+                <div className="max-h-64 overflow-auto whitespace-pre-wrap rounded-xl bg-secondary/60 p-4 text-sm leading-relaxed"><p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Extracted PDF text preview</p>{file.text.slice(0, 12000)}</div>
+              </div>
+            )}
           </>
         )}
 
