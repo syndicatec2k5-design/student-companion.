@@ -168,11 +168,12 @@ function Assistant() {
   function toolPanel() {
     if (!activeTool) return null
     const selected = tools.find((item) => item.key === activeTool)
+    const ToolIcon = selected?.icon ?? FileText
     return (
       <section className="mt-5 rounded-2xl border bg-card p-4 sm:p-6" aria-label={selected?.title}>
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><selected.icon className="size-5" /></span>
+            <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><ToolIcon className="size-5" /></span>
             <div><h3 className="font-display text-xl font-bold">{selected.title}</h3><p className="text-xs text-muted-foreground">Free browser-based tool</p></div>
           </div>
           <Button variant="ghost" size="icon" onClick={() => { setActiveTool(null); setFile(null); setError('') }} aria-label="Close tool"><X /></Button>
