@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import {
   ArrowRight, BookOpen, Bot, Calculator, Check, Clock3, Compass, Download,
   FileEdit, FileText, GraduationCap, Map, Newspaper, NotebookPen, RotateCcw,
@@ -252,7 +252,7 @@ function Assistant() {
       <section aria-labelledby="tools-heading" className="mb-9">
         <div className="mb-4"><p className="text-xs font-bold tracking-[0.16em] text-primary uppercase">Explore</p><h2 id="tools-heading" className="font-display text-2xl font-bold">Your student tools</h2><p className="mt-1 text-sm text-muted-foreground">Open any available feature inside Student Companion.</p></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {availableTools.map((tool) => <Link key={tool.href} to={tool.href} className="group rounded-2xl border bg-card p-4 transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"><div className="flex items-start justify-between"><span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><tool.icon className="size-5" /></span><span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">Available</span></div><h3 className="mt-4 font-display text-lg font-bold">{tool.title}</h3><p className="mt-1 min-h-10 text-sm text-muted-foreground">{tool.description}</p><span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary">Open feature <ArrowRight className="size-4" /></span></Link>)}
+          {availableTools.map((tool) => <a key={tool.href} href={tool.href} className="group rounded-2xl border bg-card p-4 transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"><div className="flex items-start justify-between"><span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><tool.icon className="size-5" /></span><span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">Available</span></div><h3 className="mt-4 font-display text-lg font-bold">{tool.title}</h3><p className="mt-1 min-h-10 text-sm text-muted-foreground">{tool.description}</p><span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary">Open feature <ArrowRight className="size-4" /></span></a>)}
         </div>
       </section>
 
