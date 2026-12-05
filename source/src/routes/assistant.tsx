@@ -1,22 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import {
-  ArrowRight,
-  BookOpen,
-  Bot,
-  Calculator,
-  Compass,
-  FileEdit,
-  FileText,
-  GraduationCap,
-  Map,
-  Newspaper,
-  NotebookPen,
-  RotateCcw,
-  SendHorizontal,
-  Sparkles,
-  Timer,
+  ArrowRight, BookOpen, Bot, Calculator, Check, Clock3, Compass, Download,
+  FileEdit, FileText, GraduationCap, Map, Newspaper, NotebookPen, RotateCcw,
+  SendHorizontal, Sparkles, Timer, UploadCloud, X,
 } from 'lucide-react'
+import { Document, Packer, Paragraph } from 'docx'
+import { jsPDF } from 'jspdf'
+import * as pdfjsLib from 'pdfjs-dist'
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import mammoth from 'mammoth'
 
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -24,89 +17,80 @@ import { assistantSuggestions, demoReply } from '@/data/fixtures'
 import { useCompanion } from '@/lib/companion-store'
 import { cn } from '@/lib/utils'
 
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
+
 export const Route = createFileRoute('/assistant')({
   head: () => ({ meta: [{ title: 'CampusAI · Student Companion' }] }),
   component: Assistant,
 })
 
 type Message = { id: number; role: 'user' | 'assistant'; text: string }
+type ToolKey = 'pdf-word' | 'word-pdf' | 'reader' | 'quiz' | 'planner' | 'grades'
+type DocData = { name: string; text: string; pages?: number }
 
 const availableTools = [
-  {
-    title: 'Study hub',
-    description: 'Find learning resources, funding and university study links.',
-    href: '/study',
-    icon: BookOpen,
-    tag: 'Available',
-  },
-  {
-    title: 'Campus maps',
-    description: 'Explore campus locations and useful places.',
-    href: '/maps',
-    icon: Map,
-    tag: 'Available',
-  },
-  {
-    title: 'Daily news',
-    description: 'Read student and higher-education updates.',
-    href: '/news',
-    icon: Newspaper,
-    tag: 'Available',
-  },
-  {
-    title: 'Explore nearby',
-    description: 'Discover places and services around your campus.',
-    href: '/explore',
-    icon: Compass,
-    tag: 'Available',
-  },
-  {
-    title: 'Student dashboard',
-    description: 'Return to your selected university dashboard.',
-    href: '/dashboard',
-    icon: GraduationCap,
-    tag: 'Available',
-  },
+  { title: 'Study hub', description: 'Find learning resources, funding and university study links.', href: '/study', icon: BookOpen },
+  { title: 'Campus maps', description: 'Explore campus locations and useful places.', href: '/maps', icon: Map },
+  { title: 'Daily news', description: 'Read student and higher-education updates.', href: '/news', icon: Newspaper },
+  { title: 'Explore nearby', description: 'Discover places and services around your campus.', href: '/explore', icon: Compass },
+  { title: 'Student dashboard', description: 'Return to your selected university dashboard.', href: '/dashboard', icon: GraduationCap },
 ] as const
 
-const plannedTools = [
-  {
-    title: 'PDF to Word',
-    description: 'Extract PDF text and create an editable Word document.',
-    icon: FileText,
-  },
-  {
-    title: 'Word to PDF',
-    description: 'Turn Word documents into shareable PDF files.',
-    icon: FileEdit,
-  },
-  {
-    title: 'PDF reader & editor',
-    description: 'Read, annotate and organise study documents.',
-    icon: NotebookPen,
-  },
-  {
-    title: 'Notes to quizzes',
-    description: 'Turn your notes into revision questions and flashcards.',
-    icon: Sparkles,
-  },
-  {
-    title: 'Study planner',
-    description: 'Organise modules, deadlines and revision sessions.',
-    icon: Timer,
-  },
-  {
-    title: 'Grade calculator',
-    description: 'Calculate weighted marks and the scores you need.',
-    icon: Calculator,
-  },
-] as const
+const tools: { key: ToolKey; title: string; description: string; icon: typeof FileText }[] = [
+  { key: 'pdf-word', title: 'PDF to Word', description: 'Extract PDF text and download an editable Word document.', icon: FileText },
+  { key: 'word-pdf', title: 'Word to PDF', description: 'Convert a DOCX document into a shareable PDF.', icon: FileEdit },
+  { key: 'reader', title: 'PDF reader', description: 'Upload a PDF and read its extracted text.', icon: NotebookPen },
+  { key: 'quiz', title: 'Notes to quizzes', description: 'Turn your notes into revision questions and flashcards.', icon: Sparkles },
+  { key: 'planner', title: 'Study planner', description: 'Add modules, deadlines and revision sessions.', icon: Timer },
+  { key: 'grades', title: 'Grade calculator', description: 'Calculate weighted marks and the scores you need.', icon: Calculator },
+]
+
+const MAX_BYTES = 20 * 1024 * 1024
+
+async function readPdf(file: File): Promise<DocData> {
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise
+  const pages: string[] = []
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const page = await pdf.getPage(n)
+    const content = await page.getTextContent()
+    pages.push((content.items as any[]).filter((item) => typeof item.str === 'string').map((item) => item.str).join(' '))
+  }
+  return { name: file.name, text: pages.join('\\n\\n'), pages: pdf.numPages }
+}
+
+async function readDocx(file: File): Promise<DocData> {
+  const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })
+  return { name: file.name, text: result.value }
+}
+
+function downloadBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob)
+  const anchor = window.document.createElement('a')
+  anchor.href = url
+  anchor.download = name
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
 
 function Assistant() {
   const { university } = useCompanion()
   const [messages, setMessages] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
   const [thinking, setThinking] = useState(false)
+  const [activeTool, setActiveTool] = useState<ToolKey | null>(null)
+  const [file, setFile] = useState<DocData | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notes, setNotes] = useState('')
+  const [tasks, setTasks] = useState<{ id: number; title: string; date: string; done: boolean }[]>([])
+  const [taskDraft, setTaskDraft] = useState('')
+  const [taskDate, setTaskDate] = useState('')
+  const [mark, setMark] = useState('70')
+  const [weight, setWeight] = useState('40')
+  const [target, setTarget] = useState('50')
+  const [quizIndex, setQuizIndex] = useState(0)
+  const [showAnswer, setShowAnswer] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
   const nextId = useRef(1)
   const endRef = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -114,10 +98,60 @@ function Assistant() {
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [messages, thinking])
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
 
-useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current)
-  }, [])
+  async function handleFile(selected?: File) {
+    if (!selected) return
+    setError('')
+    setBusy(true)
+    try {
+      if (selected.size > MAX_BYTES) throw new Error('File is larger than 20 MB.')
+      const ext = selected.name.split('.').pop()?.toLowerCase()
+      let result: DocData
+      if (ext === 'pdf') result = await readPdf(selected)
+      else if (ext === 'docx') result = await readDocx(selected)
+      else if (['txt', 'md', 'csv'].includes(ext ?? '')) result = { name: selected.name, text: await selected.text() }
+      else throw new Error('Choose a PDF, DOCX, TXT, MD or CSV file.')
+      if (!result.text.trim()) throw new Error('No selectable text was found in this file. Scanned PDFs need OCR first.')
+      setFile(result)
+    } catch (e) {
+      setFile(null)
+      setError(e instanceof Error ? e.message : 'Could not read this file.')
+    } finally {
+      setBusy(false)
+      if (inputRef.current) inputRef.current.value = ''
+    }
+  }
+
+  async function runConversion() {
+    if (!file) return
+    setBusy(true)
+    setError('')
+    try {
+      const base = file.name.replace(/\\.[^.]+$/, '')
+      if (activeTool === 'pdf-word') {
+        const doc = new Document({ sections: [{ children: file.text.split(/\\n+/).map((line) => new Paragraph(line)) }] })
+        downloadBlob(await Packer.toBlob(doc), base + '.docx')
+      } else if (activeTool === 'word-pdf') {
+        const pdf = new jsPDF()
+        const lines = pdf.splitTextToSize(file.text, 180)
+        let y = 16
+        for (const line of lines) {
+          if (y > 280) { pdf.addPage(); y = 16 }
+          pdf.text(line, 15, y)
+          y += 7
+        }
+        pdf.save(base + '.pdf')
+      }
+    } catch {
+      setError('Conversion failed. Please try another document.')
+    } finally { setBusy(false) }
+  }
+
+  const quizCards = notes.split(/\\n+/).map((line) => line.trim()).filter((line) => line.length > 25)
+  const weightedTotal = Math.max(0, Math.min(100, Number(mark) || 0)) * Math.max(0, Math.min(100, Number(weight) || 0)) / 100
+  const remainingWeight = 100 - Math.max(0, Math.min(100, Number(weight) || 0))
+  const needed = remainingWeight > 0 ? (Number(target) - weightedTotal) / (remainingWeight / 100) : NaN
 
   function ask(text: string) {
     const q = text.trim()
@@ -126,214 +160,119 @@ useEffect(() => () => {
     setDraft('')
     setThinking(true)
     timer.current = setTimeout(() => {
-      setMessages((m) => [
-        ...m,
-        { id: nextId.current++, role: 'assistant', text: demoReply(q, university) },
-      ])
+      setMessages((m) => [...m, { id: nextId.current++, role: 'assistant', text: demoReply(q, university) }])
       setThinking(false)
-    }, 700 + Math.min(q.length * 12, 900))
+    }, 650)
   }
 
-return (
+  function toolPanel() {
+    if (!activeTool) return null
+    const selected = tools.find((item) => item.key === activeTool)
+    return (
+      <section className="mt-5 rounded-2xl border bg-card p-4 sm:p-6" aria-label={selected?.title}>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><selected.icon className="size-5" /></span>
+            <div><h3 className="font-display text-xl font-bold">{selected.title}</h3><p className="text-xs text-muted-foreground">Free browser-based tool</p></div>
+          </div>
+          <Button variant="ghost" size="icon" onClick={() => { setActiveTool(null); setFile(null); setError('') }} aria-label="Close tool"><X /></Button>
+        </div>
+
+        {(activeTool === 'pdf-word' || activeTool === 'word-pdf' || activeTool === 'reader') && (
+          <>
+            <div
+              role="button" tabIndex={0}
+              onClick={() => inputRef.current?.click()}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') inputRef.current?.click() }}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => { e.preventDefault(); void handleFile(e.dataTransfer.files[0]) }}
+              className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed p-7 text-center hover:border-primary"
+            >
+              {busy ? <Clock3 className="size-7 animate-spin text-primary" /> : <UploadCloud className="size-7 text-primary" />}
+              <strong>{busy ? 'Processing document…' : 'Drop a file here or click to browse'}</strong>
+              <span className="text-xs text-muted-foreground">
+                {activeTool === 'pdf-word' ? 'PDF files' : activeTool === 'word-pdf' ? 'DOCX files' : 'PDF, DOCX, TXT, MD or CSV'} · Max 20 MB
+              </span>
+              <input ref={inputRef} type="file" className="hidden" accept={activeTool === 'pdf-word' || activeTool === 'reader' ? '.pdf,.docx,.txt,.md,.csv' : '.docx'} onChange={(e) => void handleFile(e.target.files?.[0])} />
+            </div>
+            {file && <div className="mt-3 flex items-center gap-2 rounded-lg bg-secondary p-3 text-sm"><FileText className="size-4" /><span className="min-w-0 flex-1 truncate">{file.name}</span><span className="text-xs text-muted-foreground">{file.text.length.toLocaleString()} chars</span><Button variant="ghost" size="icon" onClick={() => setFile(null)} aria-label="Remove file"><X className="size-4" /></Button></div>}
+            {file && activeTool !== 'reader' && <Button className="mt-3" onClick={() => void runConversion()} disabled={busy}><Download className="mr-2 size-4" />{activeTool === 'pdf-word' ? 'Download Word document' : 'Download PDF'}</Button>}
+            {file && activeTool === 'reader' && <div className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap rounded-xl bg-secondary/60 p-4 text-sm leading-relaxed">{file.text.slice(0, 40000)}</div>}
+          </>
+        )}
+
+        {activeTool === 'quiz' && (
+          <div className="space-y-3">
+            <label className="block text-sm font-medium" htmlFor="quiz-notes">Paste your notes (one idea or paragraph per line)</label>
+            <Textarea id="quiz-notes" rows={7} value={notes} onChange={(e) => { setNotes(e.target.value); setQuizIndex(0); setShowAnswer(false) }} placeholder="Paste your lecture notes here…" />
+            {quizCards.length > 0 && <div className="rounded-xl border p-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Flashcard {Math.min(quizIndex + 1, quizCards.length)} of {quizCards.length}</p><p className="my-4 font-semibold">{quizCards[quizIndex % quizCards.length]}</p><Button variant="outline" onClick={() => setShowAnswer(!showAnswer)}>{showAnswer ? 'Hide answer' : 'Show answer'}</Button>{showAnswer && <p className="mt-3 rounded-lg bg-secondary p-3 text-sm">Review this note and explain it in your own words. Key idea: {quizCards[quizIndex % quizCards.length]}</p>}<Button className="ml-2" onClick={() => { setQuizIndex((i) => (i + 1) % quizCards.length); setShowAnswer(false) }}>Next card</Button></div>}
+            <p className="text-xs text-muted-foreground">Flashcards are generated from your pasted lines. AI-generated quiz questions require a live AI connection.</p>
+          </div>
+        )}
+
+        {activeTool === 'planner' && (
+          <div className="space-y-4">
+            <form className="grid gap-2 sm:grid-cols-[1fr_180px_auto]" onSubmit={(e) => { e.preventDefault(); if (!taskDraft.trim()) return; setTasks((t) => [...t, { id: Date.now(), title: taskDraft.trim(), date: taskDate, done: false }]); setTaskDraft('') }}>
+              <input className="h-10 rounded-lg border bg-background px-3 text-sm" value={taskDraft} onChange={(e) => setTaskDraft(e.target.value)} placeholder="Module or study task" aria-label="Study task" />
+              <input className="h-10 rounded-lg border bg-background px-3 text-sm" type="date" value={taskDate} onChange={(e) => setTaskDate(e.target.value)} aria-label="Deadline" />
+              <Button type="submit" disabled={!taskDraft.trim()}>Add task</Button>
+            </form>
+            {tasks.length === 0 ? <p className="rounded-lg bg-secondary p-4 text-sm text-muted-foreground">Your planner is empty. Add a module, assignment or revision session above.</p> : <ul className="space-y-2">{tasks.map((task) => <li key={task.id} className="flex items-center gap-3 rounded-lg border p-3"><input type="checkbox" checked={task.done} onChange={(e) => setTasks((all) => all.map((t) => t.id === task.id ? { ...t, done: e.target.checked } : t))} aria-label={'Mark ' + task.title + ' complete'} /><span className={cn('flex-1 text-sm', task.done && 'line-through text-muted-foreground')}>{task.title}<span className="ml-2 text-xs text-muted-foreground">{task.date}</span></span><Button variant="ghost" size="icon" onClick={() => setTasks((all) => all.filter((t) => t.id !== task.id))} aria-label="Delete task"><X className="size-4" /></Button></li>)}</ul>}
+            <p className="text-xs text-muted-foreground">Tasks stay in this browser session; they are not synced to an account.</p>
+          </div>
+        )}
+
+        {activeTool === 'grades' && (
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="text-sm">Current mark (%)<input type="number" min="0" max="100" className="mt-1 h-10 w-full rounded-lg border bg-background px-3" value={mark} onChange={(e) => setMark(e.target.value)} /></label>
+            <label className="text-sm">Weight completed (%)<input type="number" min="0" max="100" className="mt-1 h-10 w-full rounded-lg border bg-background px-3" value={weight} onChange={(e) => setWeight(e.target.value)} /></label>
+            <label className="text-sm">Target final mark (%)<input type="number" min="0" max="100" className="mt-1 h-10 w-full rounded-lg border bg-background px-3" value={target} onChange={(e) => setTarget(e.target.value)} /></label>
+            <div className="sm:col-span-3 rounded-xl bg-secondary p-4"><p className="text-sm text-muted-foreground">Required mark on the remaining {remainingWeight.toFixed(1)}% of assessments</p><p className="font-display text-3xl font-extrabold">{Number.isFinite(needed) ? needed.toFixed(1) + '%' : 'Not available'}</p><p className="mt-1 text-xs text-muted-foreground">{needed > 100 ? 'Your target is not reachable with the remaining weighting.' : needed < 0 ? 'You have already reached this target.' : 'Assumes the entered current mark applies to the completed weighting.'}</p></div>
+          </div>
+        )}
+        {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+      </section>
+    )
+  }
+
+  return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-10">
       <section className="relative mb-8 overflow-hidden rounded-[2rem] bg-ink px-6 py-8 text-white sm:px-9 sm:py-10">
         <div className="pointer-events-none absolute -right-12 -top-24 size-72 rounded-full border-[36px] border-primary/25" />
         <div className="pointer-events-none absolute -bottom-28 right-1/4 size-64 rounded-full bg-sun/10 blur-2xl" />
         <div className="relative max-w-3xl">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-sun">
-            <Sparkles className="size-3.5" /> YOUR STUDENT WORKSPACE
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary text-white">
-              <Bot className="size-6" />
-            </span>
-            <h1 className="font-display text-3xl font-extrabold sm:text-4xl">CampusAI</h1>
-          </div>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-white/75 sm:text-lg">
-            One place to study smarter. Ask questions, find campus resources and open your student tools without leaving Student Companion.
-          </p>
-          {university && (
-            <p className="mt-3 text-sm text-white/65">
-              Your selected campus: <strong className="text-white">{university.name}</strong>
-            </p>
-          )}
-          <a href="#campusai-chat" className="mt-6 inline-flex items-center gap-2 rounded-full bg-sun px-5 py-2.5 text-sm font-bold text-ink transition hover:brightness-105">
-            Ask CampusAI <ArrowRight className="size-4" />
-          </a>
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-sun"><Sparkles className="size-3.5" /> YOUR STUDENT WORKSPACE</div>
+          <div className="flex items-center gap-3"><span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary text-white"><Bot className="size-6" /></span><h1 className="font-display text-3xl font-extrabold sm:text-4xl">CampusAI</h1></div>
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-white/75 sm:text-lg">One place to study smarter. Ask questions, find campus resources and open your student tools without leaving Student Companion.</p>
+          {university && <p className="mt-3 text-sm text-white/65">Your selected campus: <strong className="text-white">{university.name}</strong></p>}
+          <a href="#campusai-chat" className="mt-6 inline-flex items-center gap-2 rounded-full bg-sun px-5 py-2.5 text-sm font-bold text-ink">Ask CampusAI <ArrowRight className="size-4" /></a>
         </div>
       </section>
 
       <section aria-labelledby="tools-heading" className="mb-9">
-        <div className="mb-4 flex items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold tracking-[0.16em] text-primary uppercase">Explore</p>
-            <h2 id="tools-heading" className="font-display text-2xl font-bold">Your student tools</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Open any available feature inside Student Companion.</p>
-          </div>
-        </div>
+        <div className="mb-4"><p className="text-xs font-bold tracking-[0.16em] text-primary uppercase">Explore</p><h2 id="tools-heading" className="font-display text-2xl font-bold">Your student tools</h2><p className="mt-1 text-sm text-muted-foreground">Open any available feature inside Student Companion.</p></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {availableTools.map((tool) => (
-            <Link
-              key={tool.href}
-              to={tool.href}
-              className="group rounded-2xl border bg-card p-4 transition duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
-                  <tool.icon className="size-5" />
-                </span>
-                <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                  {tool.tag}
-                </span>
-              </div>
-              <h3 className="mt-4 font-display text-lg font-bold">{tool.title}</h3>
-              <p className="mt-1 min-h-10 text-sm leading-relaxed text-muted-foreground">{tool.description}</p>
-              <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary">
-                Open feature <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
-              </span>
-            </Link>
-          ))}
+          {availableTools.map((tool) => <Link key={tool.href} to={tool.href} className="group rounded-2xl border bg-card p-4 transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"><div className="flex items-start justify-between"><span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><tool.icon className="size-5" /></span><span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">Available</span></div><h3 className="mt-4 font-display text-lg font-bold">{tool.title}</h3><p className="mt-1 min-h-10 text-sm text-muted-foreground">{tool.description}</p><span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-primary">Open feature <ArrowRight className="size-4" /></span></Link>)}
         </div>
       </section>
 
       <section aria-labelledby="coming-heading" className="mb-9">
-        <div className="mb-4">
-          <p className="text-xs font-bold tracking-[0.16em] text-primary uppercase">More in CampusAI</p>
-          <h2 id="coming-heading" className="font-display text-2xl font-bold">Study and document tools</h2>
-          <p className="mt-1 text-sm text-muted-foreground">These tools are planned for this workspace and are not active yet.</p>
-        </div>
+        <div className="mb-4"><p className="text-xs font-bold tracking-[0.16em] text-primary uppercase">More in CampusAI</p><h2 id="coming-heading" className="font-display text-2xl font-bold">Study and document tools</h2><p className="mt-1 text-sm text-muted-foreground">Choose a tool to open it. Document processing runs in your browser.</p></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {plannedTools.map((tool) => (
-            <div key={tool.title} className="rounded-2xl border border-dashed bg-card/70 p-4">
-              <div className="flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-xl bg-secondary text-foreground">
-                  <tool.icon className="size-5" />
-                </span>
-                <div>
-                  <h3 className="font-semibold">{tool.title}</h3>
-                  <span className="text-[11px] font-medium text-muted-foreground">Coming soon</span>
-                </div>
-              </div>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{tool.description}</p>
-            </div>
-          ))}
+          {tools.map((tool) => <button type="button" key={tool.key} onClick={() => { setActiveTool(tool.key); setFile(null); setError('') }} className={cn('rounded-2xl border bg-card p-4 text-left transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', activeTool === tool.key && 'border-primary ring-1 ring-primary')}><div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-secondary text-foreground"><tool.icon className="size-5" /></span><div><h3 className="font-semibold">{tool.title}</h3><span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">Open tool</span></div></div><p className="mt-3 text-sm leading-relaxed text-muted-foreground">{tool.description}</p></button>)}
         </div>
+        {toolPanel()}
       </section>
 
       <section id="campusai-chat" aria-labelledby="chat-heading" className="scroll-mt-24">
-        <div className="mb-4 flex items-start gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-ink text-sun">
-            <Bot className="size-5" />
-          </span>
-          <div className="flex-1">
-            <h2 id="chat-heading" className="font-display text-2xl font-bold">Ask the CampusAI assistant</h2>
-            <p className="text-sm text-muted-foreground">
-              Get started with questions about funding, learning resources, campus places or student wellbeing.
-            </p>
-          </div>
-          {messages.length > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => setMessages([])} aria-label="Start a new chat">
-              <RotateCcw /> New chat
-            </Button>
-          )}
-        </div>
-
-        <div className="mb-4 flex gap-3 rounded-xl border border-sun bg-sun/20 p-3 text-sm">
-          <span className="font-bold">Preview:</span>
-          <p className="text-muted-foreground">
-            The chat currently uses a fixed set of demonstration replies; it is not connected to a live AI model. Don’t share personal information.
-          </p>
-        </div>
-
-        <section
-          aria-label="Conversation"
-          aria-live="polite"
-          className="flex min-h-[360px] flex-col gap-4 rounded-2xl border bg-card p-4 sm:p-6"
-        >
-          {messages.length === 0 && (
-            <div className="m-auto max-w-md py-8 text-center">
-              <p className="font-display text-xl font-bold">Sawubona! How can I help?</p>
-              <p className="mt-1 text-sm text-muted-foreground">Choose a suggested question or type your own.</p>
-              <div className="mt-5 flex flex-wrap justify-center gap-2">
-                {assistantSuggestions.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => ask(s)}
-                    className="rounded-full border bg-background px-3.5 py-2 text-sm transition-colors hover:border-primary hover:bg-accent motion-reduce:transition-none"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {messages.map((m) => (
-            <div key={m.id} className={cn('flex gap-3', m.role === 'user' && 'flex-row-reverse')}>
-              {m.role === 'assistant' && (
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-sun" aria-hidden>
-                  <Bot className="size-4" />
-                </span>
-              )}
-              <p
-                className={cn(
-                  'max-w-[85%] rounded-2xl px-4 py-2.5 leading-relaxed whitespace-pre-wrap',
-                  m.role === 'user'
-                    ? 'rounded-br-sm bg-primary text-primary-foreground'
-                    : 'rounded-bl-sm bg-secondary',
-                )}
-              >
-                <span className="sr-only">{m.role === 'user' ? 'You: ' : 'CampusAI: '}</span>
-                {m.text}
-              </p>
-            </div>
-          ))}
-          {thinking && (
-            <div className="flex gap-3" role="status" aria-label="CampusAI is typing">
-              <span className="grid size-8 place-items-center rounded-full bg-ink text-sun" aria-hidden>
-                <Bot className="size-4" />
-              </span>
-              <span className="flex items-center gap-1 rounded-2xl rounded-bl-sm bg-secondary px-4 py-3">
-                {[0, 1, 2].map((i) => (
-                  <span
-                    key={i}
-                    className="size-1.5 animate-bounce rounded-full bg-muted-foreground motion-reduce:animate-none"
-                    style={{ animationDelay: `${i * 120}ms` }}
-                  />
-                ))}
-              </span>
-            </div>
-          )}
-          <div ref={endRef} />
+        <div className="mb-4 flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-xl bg-ink text-sun"><Bot className="size-5" /></span><div className="flex-1"><h2 id="chat-heading" className="font-display text-2xl font-bold">Ask the CampusAI assistant</h2><p className="text-sm text-muted-foreground">Get started with questions about funding, learning resources, campus places or student wellbeing.</p></div>{messages.length > 0 && <Button variant="ghost" size="sm" onClick={() => setMessages([])}><RotateCcw /> New chat</Button>}</div>
+        <div className="mb-4 flex gap-3 rounded-xl border border-sun bg-sun/20 p-3 text-sm"><span className="font-bold">Preview:</span><p className="text-muted-foreground">The chat still uses demonstration replies and is not connected to a live AI model. Don’t share personal information.</p></div>
+        <section aria-label="Conversation" aria-live="polite" className="flex min-h-[360px] flex-col gap-4 rounded-2xl border bg-card p-4 sm:p-6">
+          {messages.length === 0 && <div className="m-auto max-w-md py-8 text-center"><p className="font-display text-xl font-bold">Sawubona! How can I help?</p><p className="mt-1 text-sm text-muted-foreground">Choose a suggested question or type your own.</p><div className="mt-5 flex flex-wrap justify-center gap-2">{assistantSuggestions.map((s) => <button key={s} type="button" onClick={() => ask(s)} className="rounded-full border bg-background px-3.5 py-2 text-sm hover:border-primary hover:bg-accent">{s}</button>)}</div></div>}
+          {messages.map((m) => <div key={m.id} className={cn('flex gap-3', m.role === 'user' && 'flex-row-reverse')}>{m.role === 'assistant' && <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-sun"><Bot className="size-4" /></span>}<p className={cn('max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 leading-relaxed', m.role === 'user' ? 'rounded-br-sm bg-primary text-primary-foreground' : 'rounded-bl-sm bg-secondary')}>{m.text}</p></div>)}
+          {thinking && <p className="text-sm text-muted-foreground" role="status">CampusAI is preparing a reply…</p>}<div ref={endRef} />
         </section>
-
-        <form
-          className="sticky bottom-3 mt-4 flex items-end gap-2 rounded-2xl border bg-card p-2 shadow-lg"
-          onSubmit={(e) => {
-            e.preventDefault()
-            ask(draft)
-          }}
-        >
-          <label htmlFor="ask" className="sr-only">Your question</label>
-          <Textarea
-            id="ask"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault()
-                ask(draft)
-              }
-            }}
-            rows={1}
-            maxLength={500}
-            placeholder="Ask CampusAI a question…"
-            className="max-h-40 min-h-11 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0"
-          />
-          <Button type="submit" size="icon-lg" className="rounded-xl" disabled={!draft.trim() || thinking} aria-label="Send">
-            <SendHorizontal />
-          </Button>
-        </form>
+        <form className="sticky bottom-3 mt-4 flex items-end gap-2 rounded-2xl border bg-card p-2 shadow-lg" onSubmit={(e) => { e.preventDefault(); ask(draft) }}><label htmlFor="ask" className="sr-only">Your question</label><Textarea id="ask" value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(draft) } }} rows={1} maxLength={500} placeholder="Ask CampusAI a question…" className="max-h-40 min-h-11 resize-none border-0 bg-transparent shadow-none focus-visible:ring-0" /><Button type="submit" size="icon-lg" className="rounded-xl" disabled={!draft.trim() || thinking} aria-label="Send"><SendHorizontal /></Button></form>
       </section>
     </div>
   )
