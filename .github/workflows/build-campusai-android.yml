@@ -55,7 +55,7 @@ jobs:
               android:viewportWidth="24"
               android:viewportHeight="24">
               <path
-                  android:pathData="M12,3 L2,8 L12,13 L22,8 Z M20,9 L20,15 M6,10.5 V15 C6,16.5 8.7,18 12,18 C15.3,18 18,16.5 18,15 V10.5"
+                  android:pathData="M12,3 L2,8 L12,13 L20,9 L20,15 M6,10.5 V15 C6,16.5 8.7,18 12,18 C15.3,18 18,16.5 18,15 V10.5"
                   android:fillColor="#00000000"
                   android:strokeColor="#FFFFFF"
                   android:strokeWidth="2"
@@ -72,7 +72,7 @@ jobs:
               android:viewportHeight="24">
               <path android:fillColor="#0F766E" android:pathData="M0,0h24v24h-24z" />
               <path
-                  android:pathData="M12,3 L2,8 L12,13 L22,8 Z M20,9 L20,15 M6,10.5 V15 C6,16.5 8.7,18 12,18 C15.3,18 18,16.5 18,15 V10.5"
+                  android:pathData="M12,3 L2,8 L12,13 L20,9 L20,15 M6,10.5 V15 C6,16.5 8.7,18 12,18 C15.3,18 18,16.5 18,15 V10.5"
                   android:fillColor="#00000000"
                   android:strokeColor="#FFFFFF"
                   android:strokeWidth="2"
@@ -95,7 +95,7 @@ jobs:
               android:viewportHeight="24">
               <path android:fillColor="#0F766E" android:pathData="M0,0h24v24h-24z" />
               <path
-                  android:pathData="M12,3 L2,8 L12,13 L22,8 Z M20,9 L20,15 M6,10.5 V15 C6,16.5 8.7,18 12,18 C15.3,18 18,16.5 18,15 V10.5"
+                  android:pathData="M12,3 L2,8 L12,13 L20,9 L20,15 M6,10.5 V15 C6,16.5 8.7,18 12,18 C15.3,18 18,16.5 18,15 V10.5"
                   android:fillColor="#00000000"
                   android:strokeColor="#FFFFFF"
                   android:strokeWidth="2"
