@@ -9,7 +9,7 @@ export const Route = createFileRoute('/terms')({
 
 function Terms() {
   return (
-    <LegalPage title="Terms of Use" updated="3 December 2026">
+    <LegalPage title="Terms of Use" updated="5 December 2026">
       <p>
         Welcome to Student Companion, a free online companion that helps South African
         university students find educational information, university resources, campus
@@ -20,7 +20,8 @@ function Terms() {
       <h2>1. Free access, no registration</h2>
       <p>
         Student Companion is free to use and does not require you to create an account. We may
-        change, pause or discontinue any feature at any time.
+        change, pause or discontinue any feature at any time. The site may display third-party
+        advertisements and sponsored links; these do not change the free access to the study tools.
       </p>
 
       <h2>2. Independent service — no affiliation</h2>
@@ -40,10 +41,16 @@ function Terms() {
         dates — directly with the official source before acting on it.
       </p>
 
-      <h2>4. Third-party content and links</h2>
+      <h2>4. Third-party content, advertising and links</h2>
       <ul>
         <li>Map data comes from OpenStreetMap contributors and may be incomplete or out of date.</li>
         <li>News headlines link to independent publishers, who are responsible for their own content.</li>
+        <li>
+          Advertisements and sponsored links are provided by third parties, including Adsterra.
+          We do not control every destination or claim made by an advertiser. Use discretion and
+          review the destination’s terms and privacy policy before sharing information or making
+          a purchase.
+        </li>
         <li>External websites have their own terms and privacy policies, which apply when you visit them.</li>
       </ul>
 
