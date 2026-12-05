@@ -51,7 +51,7 @@ async function readPdf(file: File): Promise<DocData> {
     const content = await page.getTextContent()
     pages.push((content.items as any[]).filter((item) => typeof item.str === 'string').map((item) => item.str).join(' '))
   }
-  return { name: file.name, text: pages.join('\\n\\n'), pages: pdf.numPages }
+  return { name: file.name, text: pages.join('\n\n'), pages: pdf.numPages }
 }
 
 async function readDocx(file: File): Promise<DocData> {
@@ -104,6 +104,8 @@ function Assistant() {
     try {
       if (selected.size > MAX_BYTES) throw new Error('File is larger than 20 MB.')
       const ext = selected.name.split('.').pop()?.toLowerCase()
+      if (activeTool === 'pdf-word' && ext !== 'pdf') throw new Error('PDF to Word accepts PDF files only.')
+      if (activeTool === 'word-pdf' && ext !== 'docx') throw new Error('Word to PDF accepts .docx files only. Save older .doc files as .docx first.')
       let result: DocData
       if (ext === 'pdf') result = await readPdf(selected)
       else if (ext === 'docx') result = await readDocx(selected)
@@ -125,20 +127,33 @@ function Assistant() {
     setBusy(true)
     setError('')
     try {
-      const base = file.name.replace(/\\.[^.]+$/, '')
+      const base = file.name.replace(/\.[^.]+$/, '')
       if (activeTool === 'pdf-word') {
         const { Document, Packer, Paragraph } = await import('docx')
-        const doc = new Document({ sections: [{ children: file.text.split(/\\n+/).map((line) => new Paragraph(line)) }] })
+        const doc = new Document({ sections: [{ children: file.text.split(/\r?\n+/).map((line) => new Paragraph(line)) }] })
         downloadBlob(await Packer.toBlob(doc), base + '.docx')
       } else if (activeTool === 'word-pdf') {
         const { jsPDF } = await import('jspdf')
-        const pdf = new jsPDF()
-        const lines = pdf.splitTextToSize(file.text, 180)
-        let y = 16
-        for (const line of lines) {
-          if (y > 280) { pdf.addPage(); y = 16 }
-          pdf.text(line, 15, y)
-          y += 7
+        const pdf = new jsPDF({ unit: 'mm', format: 'a4' })
+        const margin = 18
+        const pageWidth = pdf.internal.pageSize.getWidth()
+        const pageHeight = pdf.internal.pageSize.getHeight()
+        const maxWidth = pageWidth - margin * 2
+        let y = 22
+        pdf.setFont('helvetica', 'bold')
+        pdf.setFontSize(16)
+        pdf.text(base.slice(0, 80), margin, y)
+        y += 12
+        pdf.setFont('helvetica', 'normal')
+        pdf.setFontSize(10.5)
+        for (const paragraph of file.text.split(/\r?\n/)) {
+          const lines = pdf.splitTextToSize(paragraph || ' ', maxWidth)
+          for (const line of lines) {
+            if (y > pageHeight - margin) { pdf.addPage(); y = margin }
+            pdf.text(line, margin, y)
+            y += 5.5
+          }
+          y += 2.5
         }
         pdf.save(base + '.pdf')
       }
@@ -147,7 +162,7 @@ function Assistant() {
     } finally { setBusy(false) }
   }
 
-  const quizCards = notes.split(/\\n+/).map((line) => line.trim()).filter((line) => line.length > 25)
+  const quizCards = notes.split(/\r?\n+/).map((line) => line.trim()).filter((line) => line.length > 25)
   const weightedTotal = Math.max(0, Math.min(100, Number(mark) || 0)) * Math.max(0, Math.min(100, Number(weight) || 0)) / 100
   const remainingWeight = 100 - Math.max(0, Math.min(100, Number(weight) || 0))
   const needed = remainingWeight > 0 ? (Number(target) - weightedTotal) / (remainingWeight / 100) : NaN
