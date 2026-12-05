@@ -37,12 +37,6 @@ export function AdsterraAds() {
       aria-label="Sponsored content"
       className="mx-auto my-8 w-full max-w-content space-y-3 px-4 sm:px-6"
     >
-      <div className="rounded-2xl border bg-card p-3">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Advertisement
-        </p>
-        <div id="container-a3ee2d8ce196d4d2118fbbeaadaa4261" />
-      </div>
       <p className="text-center text-xs text-muted-foreground">
         Sponsored link:{' '}
         <a
