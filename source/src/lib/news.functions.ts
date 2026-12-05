@@ -15,13 +15,13 @@ const REQUEST_TIMEOUT_MS = 12_000
 const CACHE_TTL_MS = 3 * 60 * 1000
 
 const SA_HIGHER_ED_TERMS = /south africa|south african|nsfas|dhet|universities south africa|higher education|student funding|student accommodation|student residence|university of (cape town|pretoria|johannesburg|kwaZulu-natal|western cape|free state|limpopo|fort hare|zululand|venda|mpumalanga|north west)|stellenbosch university|rhodes university|cape peninsula university|durban university of technology|tshwane university of technology|central university of technology|mangosuthu university|sefako makgatho|walter sisulu university|university of south africa|unisa|vut|cput|tut|dut|mut|cut|uj|uct|wits|ukzn|ufs|uwc|nmu|ufh|ul|ump|spu/i
-const SA_PUBLISHER_DOMAINS = /(^|\\.)(news24\\.com|timeslive\\.co\\.za|iol\\.co\\.za|enca\\.com|sabcnews\\.com|ewn\\.co\\.za|dailymaverick\\.co\\.za|citizen\\.co\\.za|businesslive\\.co\\.za|heraldlive\\.co\\.za|dispatchlive\\.co\\.za|groundup\\.org\\.za|maravipost\\.com)$/i
+const SA_PUBLISHER_DOMAINS = /(^|\.)(news24\.com|timeslive\.co\.za|iol\.co\.za|enca\.com|sabcnews\.com|ewn\.co\.za|dailymaverick\.co\.za|citizen\.co\.za|businesslive\.co\.za|heraldlive\.co\.za|dispatchlive\.co\.za|groundup\.org\.za|maravipost\.com)$/i
 const EDUCATION_TERMS = /universit|college|campus|student|nsfas|bursar|funding|higher education|dhet|matric|lecture|residence|tertiary|graduate/i
 
 function isRelevantSouthAfricanStory(title: string, sourceOrUrl = ''): boolean {
   const text = title + ' ' + sourceOrUrl
-  const domain = sourceOrUrl.replace(/^https?:\\/\\//i, '').split('/')[0]
-  const localPublisher = SA_PUBLISHER_DOMAINS.test(domain) || SA_PUBLISHER_DOMAINS.test(sourceOrUrl) || /\\.ac\\.za\\b|\\.edu\\.za\\b/i.test(sourceOrUrl)
+  const domain = sourceOrUrl.replace(/^https?:\/\//i, '').split('/')[0]
+  const localPublisher = SA_PUBLISHER_DOMAINS.test(domain) || SA_PUBLISHER_DOMAINS.test(sourceOrUrl) || /\.ac\.za\b|\.edu\.za\b/i.test(sourceOrUrl)
   return EDUCATION_TERMS.test(title) && (SA_HIGHER_ED_TERMS.test(text) || localPublisher)
 }
 let cached: { at: number; data: NewsPayload } | null = null
