@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import {
-  ArrowRight, BookOpen, Bot, Calculator, Check, Clock3, Compass, Download,
+  ArrowRight, BookOpen, Bot, Calculator, Clock3, Compass, Download,
   FileEdit, FileText, GraduationCap, Map, Newspaper, NotebookPen, RotateCcw,
   SendHorizontal, Sparkles, Timer, UploadCloud, X,
 } from 'lucide-react'
