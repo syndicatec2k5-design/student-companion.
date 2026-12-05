@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import {
   ArrowRight, BookOpen, Bot, Calculator, Clock3, Compass, Download,
-  FileEdit, FileText, GraduationCap, Map, Newspaper, NotebookPen, RotateCcw,
+  FileEdit, FileText, GraduationCap, Map as MapIcon, Newspaper, NotebookPen, RotateCcw,
   SendHorizontal, Sparkles, Timer, UploadCloud, X,
 } from 'lucide-react'
 
@@ -23,7 +23,7 @@ type DocData = { name: string; text: string; pages?: number }
 
 const availableTools = [
   { title: 'Study hub', description: 'Find learning resources, funding and university study links.', href: '/study', icon: BookOpen },
-  { title: 'Campus maps', description: 'Explore campus locations and useful places.', href: '/maps', icon: Map },
+  { title: 'Campus maps', description: 'Explore campus locations and useful places.', href: '/maps', icon: MapIcon },
   { title: 'Daily news', description: 'Read student and higher-education updates.', href: '/news', icon: Newspaper },
   { title: 'Explore nearby', description: 'Discover places and services around your campus.', href: '/explore', icon: Compass },
   { title: 'Student dashboard', description: 'Return to your selected university dashboard.', href: '/dashboard', icon: GraduationCap },
