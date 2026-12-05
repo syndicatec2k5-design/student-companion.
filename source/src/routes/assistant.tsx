@@ -50,7 +50,7 @@ async function readPdf(file: File): Promise<DocData> {
   // .mjs asset. Cloudflare Workers can otherwise return an asset response that
   // the browser cannot import as a module worker.
   pdfjsLib.GlobalWorkerOptions.workerSrc =
-    'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.296/legacy/build/pdf.worker.min.mjs'
+    'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.7.284/legacy/build/pdf.worker.min.mjs'
   const pdf = await pdfjsLib.getDocument({
     data: new Uint8Array(await file.arrayBuffer()),
     useSystemFonts: true,
