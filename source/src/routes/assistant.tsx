@@ -41,10 +41,17 @@ const tools: { key: ToolKey; title: string; description: string; icon: typeof Fi
 const MAX_BYTES = 20 * 1024 * 1024
 
 async function readPdf(file: File): Promise<DocData> {
-  const pdfjsLib = await import('pdfjs-dist')
-  const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
+  // Use the legacy PDF.js build for broader browser compatibility.
+  const pdfjsModule = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const pdfjsLib = ('default' in pdfjsModule && pdfjsModule.default
+    ? pdfjsModule.default
+    : pdfjsModule) as typeof pdfjsModule
+  const worker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')
   pdfjsLib.GlobalWorkerOptions.workerSrc = worker.default
-  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise
+  const pdf = await pdfjsLib.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    useSystemFonts: true,
+  }).promise
   const pages: string[] = []
   for (let n = 1; n <= pdf.numPages; n++) {
     const page = await pdf.getPage(n)
@@ -64,7 +71,13 @@ async function readPdf(file: File): Promise<DocData> {
 }
 
 async function readDocx(file: File): Promise<DocData> {
-  const mammoth = await import('mammoth')
+  const mammothModule = await import('mammoth')
+  const mammoth = ('default' in mammothModule && mammothModule.default
+    ? mammothModule.default
+    : mammothModule) as typeof mammothModule
+  if (typeof mammoth.extractRawText !== 'function') {
+    throw new Error('The Word document reader did not load correctly. Please refresh and try again.')
+  }
   const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })
   return { name: file.name, text: result.value }
 }
