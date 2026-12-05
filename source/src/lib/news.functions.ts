@@ -1,4 +1,68 @@
-link,
+import { createServerFn } from '@tanstack/react-start'
+import { fallbackNews, type NewsItem, type NewsTopic } from '@/data/fixtures'
+
+type NewsPayload = {
+  items: NewsItem[]
+  live: boolean
+  fetchedAt: string
+}
+
+type FeedItem = {
+  title: string
+  link: string
+  source: string
+  pubDate: string
+  guid: string
+}
+
+const TOPIC_QUERIES: Record<NewsTopic, string> = {
+  Funding: 'NSFAS OR bursary OR "student funding" South Africa',
+  Universities: '"South African university" OR university students South Africa announcement',
+  Policy: '"higher education" South Africa DHET OR "Universities South Africa" OR "higher education minister"',
+  'Student life': 'students campus South Africa residence OR SRC OR "student life"',
+}
+
+const REQUEST_TIMEOUT_MS = 8_000
+const TTL = 15 * 60 * 1000
+
+let cached: { at: number; data: NewsPayload } | null = null
+
+function decode(value: string): string {
+  return value
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, number: string) => String.fromCodePoint(Number(number)))
+    .replace(/&#x([\da-f]+);/gi, (_, number: string) => String.fromCodePoint(parseInt(number, 16)))
+    .trim()
+}
+
+function tag(xml: string, name: string): string {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const match = xml.match(
+    new RegExp(
+      `<(?:[\\w.-]+:)?${escaped}\\b[^>]*>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?${escaped}\\s*>`,
+      'i',
+    ),
+  )
+  return decode(match?.[1] ?? '')
+}
+
+function parseFeed(xml: string): FeedItem[] {
+  const entries = xml.match(/<(?:[\w.-]+:)?(?:item|entry)\b[\s\S]*?<\/(?:[\w.-]+:)?(?:item|entry)\s*>/gi) ?? []
+
+  return entries
+    .map((entry) => {
+      const linkTag = entry.match(/<(?:[\w.-]+:)?link\b([^>]*)\/?\s*>/i)
+      const href = linkTag?.[1]?.match(/\bhref=["']([^"']+)["']/i)?.[1]
+      const link = href || tag(entry, 'link')
+
+      return {
+        title: tag(entry, 'title'),
+        link,
         source: tag(entry, 'source') || tag(entry, 'name') || tag(entry, 'author') || 'News',
         pubDate: tag(entry, 'pubDate') || tag(entry, 'published') || tag(entry, 'updated'),
         guid: tag(entry, 'guid') || tag(entry, 'id') || link,
@@ -37,7 +101,7 @@ async function fetchFeed(url: string): Promise<FeedItem[]> {
       throw new Error('Feed response was not RSS or Atom XML')
     }
 
-    return parseFeed(xml)
+   return parseFeed(xml)
   } finally {
     clearTimeout(timer)
   }
@@ -107,7 +171,7 @@ export const getNews = createServerFn({ method: 'GET' }).handler(
       fetchedAt: new Date().toISOString(),
     }
 
-    // Cache live responses only, allowing temporary provider outages to recover quickly.
+// Cache live responses only, allowing temporary provider outages to recover quickly.
     if (data.live) cached = { at: Date.now(), data }
 
     return data
