@@ -8,7 +8,8 @@ type NewsState =
   | { status: 'ready'; items: NewsItem[]; live: boolean; fetchedAt?: string }
 
 /** Loads headlines after first paint so pages never wait on the news feed. */
-export function useNews(): NewsState {
+export function useNews(): NewsState & { refresh: () => void } {
+  const [attempt, setAttempt] = useState(0)
   const [state, setState] = useState<NewsState>({ status: 'loading', items: [], live: false })
   useEffect(() => {
     let alive = true
@@ -18,8 +19,8 @@ export function useNews(): NewsState {
     return () => {
       alive = false
     }
-  }, [])
-  return state
+  }, [attempt])
+  return { ...state, refresh: () => setAttempt((value) => value + 1) }
 }
 
 export function timeAgo(iso?: string) {
