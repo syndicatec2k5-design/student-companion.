@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { ExternalLink, Newspaper, Radio } from 'lucide-react'
+import { ExternalLink, Newspaper, Radio, RefreshCw } from 'lucide-react'
 
 import { PageHeader } from '@/components/page-header'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -56,10 +56,15 @@ function NewsPage() {
               </button>
             ))}
             {news.status === 'ready' && (
-              <span className="ml-auto inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Radio className={cn('size-3.5', news.live ? 'text-leaf' : 'text-muted-foreground')} />
-                {news.live ? 'Live headlines' : 'Showing essential guides — live headlines unavailable'}
-              </span>
+              <div className="ml-auto flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Radio className={cn('size-3.5', news.live ? 'text-leaf' : 'text-muted-foreground')} />
+                  {news.live ? 'Live headlines' : 'Live feed unavailable · showing official guides'}
+                </span>
+                <button type="button" onClick={news.refresh} className="inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-xs font-semibold hover:bg-accent">
+                  <RefreshCw className="size-3.5" /> Retry live news
+                </button>
+              </div>
             )}
           </div>
 
