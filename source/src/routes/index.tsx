@@ -126,24 +126,19 @@ function Home() {
             </dl>
           </div>
 
-          <div className="relative">
-            <div className="absolute -inset-3 -z-10 rotate-2 rounded-[2rem] bg-sun/50" aria-hidden />
-            <img
-              src="/img/hero-campus.png"
-              alt="Illustration of students walking and studying on a South African campus lawn under jacaranda trees"
-              width={1376}
-              height={768}
-              className="aspect-[16/10] w-full rounded-[1.6rem] border-4 border-card object-cover shadow-xl"
-              fetchPriority="high"
-            />
-            <div className="absolute -bottom-6 left-4 flex items-center gap-3 rounded-2xl border bg-card p-3 pr-4 shadow-lg sm:left-8">
-              <span className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground">
-                <Sparkles className="size-5" />
-              </span>
-              <div className="text-sm">
-                <p className="font-semibold">“Where’s the closest library?”</p>
-                <p className="text-muted-foreground">Ask CampusAI · preview</p>
-              </div>
+          <div className="relative flex min-h-[280px] items-center justify-center sm:min-h-[360px]">
+            <div className="w-full rounded-[1.6rem] border bg-card p-4 shadow-sm sm:p-6">
+              <p className="mb-3 text-center text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                Advertisement
+              </p>
+              <div
+                id="container-a3ee2d8ce196d4d2118fbbeaadaa4261"
+                className="flex min-h-[220px] w-full items-center justify-center overflow-hidden rounded-xl bg-muted/40"
+                aria-label="Sponsored advertisement"
+              />
+              <p className="mt-3 text-center text-xs text-muted-foreground">
+                Advertising helps keep Student Companion free.
+              </p>
             </div>
           </div>
         </div>
