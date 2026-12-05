@@ -111,7 +111,6 @@ function Assistant() {
   const [mark, setMark] = useState('70')
   const [weight, setWeight] = useState('40')
   const [target, setTarget] = useState('50')
-  const [quizIndex, setQuizIndex] = useState(0)
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({})
   const [quizSubmitted, setQuizSubmitted] = useState(false)
   const [editText, setEditText] = useState('')
@@ -197,7 +196,7 @@ function Assistant() {
   }
 
   const quizPairs = notes.split(/\r?\n+/).map((line) => line.trim()).filter(Boolean).map((line) => {
-    const match = line.match(/^(.{2,90}?)(?:\\s*:\\s*|\\s+(?:is|are|means|refers to)\\s+)(.{5,})$/i)
+    const match = line.match(/^(.{2,90}?)(?:\s*:\s*|\s+(?:is|are|means|refers to)\s+)(.{5,})$/i)
     return match ? { prompt: match[1].trim(), answer: match[2].trim() } : null
   }).filter((item): item is { prompt: string; answer: string } => Boolean(item))
   const quizQuestions = quizPairs.map((pair, index) => {
