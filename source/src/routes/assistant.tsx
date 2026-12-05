@@ -5,19 +5,12 @@ import {
   FileEdit, FileText, GraduationCap, Map, Newspaper, NotebookPen, RotateCcw,
   SendHorizontal, Sparkles, Timer, UploadCloud, X,
 } from 'lucide-react'
-import { Document, Packer, Paragraph } from 'docx'
-import { jsPDF } from 'jspdf'
-import * as pdfjsLib from 'pdfjs-dist'
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import mammoth from 'mammoth'
 
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { assistantSuggestions, demoReply } from '@/data/fixtures'
 import { useCompanion } from '@/lib/companion-store'
 import { cn } from '@/lib/utils'
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
 export const Route = createFileRoute('/assistant')({
   head: () => ({ meta: [{ title: 'CampusAI · Student Companion' }] }),
@@ -48,6 +41,9 @@ const tools: { key: ToolKey; title: string; description: string; icon: typeof Fi
 const MAX_BYTES = 20 * 1024 * 1024
 
 async function readPdf(file: File): Promise<DocData> {
+  const pdfjsLib = await import('pdfjs-dist')
+  const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
+  pdfjsLib.GlobalWorkerOptions.workerSrc = worker.default
   const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise
   const pages: string[] = []
   for (let n = 1; n <= pdf.numPages; n++) {
@@ -59,6 +55,7 @@ async function readPdf(file: File): Promise<DocData> {
 }
 
 async function readDocx(file: File): Promise<DocData> {
+  const mammoth = await import('mammoth')
   const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })
   return { name: file.name, text: result.value }
 }
@@ -130,9 +127,11 @@ function Assistant() {
     try {
       const base = file.name.replace(/\\.[^.]+$/, '')
       if (activeTool === 'pdf-word') {
+        const { Document, Packer, Paragraph } = await import('docx')
         const doc = new Document({ sections: [{ children: file.text.split(/\\n+/).map((line) => new Paragraph(line)) }] })
         downloadBlob(await Packer.toBlob(doc), base + '.docx')
       } else if (activeTool === 'word-pdf') {
+        const { jsPDF } = await import('jspdf')
         const pdf = new jsPDF()
         const lines = pdf.splitTextToSize(file.text, 180)
         let y = 16
