@@ -6,6 +6,7 @@ import { NotFoundPage } from '@/components/error-pages'
 import { CompanionProvider } from '@/lib/companion-store'
 import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
+import { AdsterraAds } from '@/components/adsterra-ads'
 
 import '../styles.css'
 
@@ -82,6 +83,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
             <div className="flex min-h-screen flex-col">
               <SiteHeader />
               <main className="flex-1">{children}</main>
+              <AdsterraAds />
               <SiteFooter />
             </div>
           </CompanionProvider>
