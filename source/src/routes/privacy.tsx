@@ -9,17 +9,17 @@ export const Route = createFileRoute('/privacy')({
 
 function Privacy() {
   return (
-    <LegalPage title="Privacy Policy" updated="3 December 2026">
+    <LegalPage title="Privacy Policy" updated="5 December 2026">
       <p>
-        Student Companion is built to work without collecting personal information. This policy
-        explains what little data is involved and how it is handled, in line with the Protection
-        of Personal Information Act (POPIA).
+        Student Companion is built to work without collecting account or profile information.
+        This policy explains the limited data involved and how it is handled, in line with the
+        Protection of Personal Information Act (POPIA).
       </p>
 
       <h2>What we don’t collect</h2>
       <p>
         There is no registration, login or student profile. We don’t ask for your name, student
-        number, ID number or contact details, and we don’t sell or share personal information.
+        number, ID number or contact details, and we don’t sell personal information.
       </p>
 
       <h2>What stays on your device</h2>
@@ -46,14 +46,25 @@ function Privacy() {
           <strong>Google Fonts</strong> delivers the site’s typefaces.
         </li>
         <li>
+          <strong>Google advertising</strong> and <strong>Adsterra advertising</strong> scripts
+          may use IP address, browser/device information, cookies or similar technologies, and
+          ad interaction data to deliver, measure and help prevent invalid advertising activity.
+          Adsterra ads and sponsored links may connect you to Adsterra and its advertising
+          partners. Their own privacy policies and settings govern their processing.
+        </li>
+        <li>
           <strong>Our hosting provider</strong> processes standard technical request data
           (such as IP address and browser type) to deliver and secure the site.
         </li>
         <li>
-          Linked websites — universities, NSFAS, news publishers — apply their own privacy
-          policies once you leave Student Companion.
+          Linked websites — universities, NSFAS, news publishers and advertisers — apply their
+          own privacy policies once you leave Student Companion.
         </li>
       </ul>
+      <p>
+        You can manage cookies through your browser settings. Blocking advertising scripts or
+        cookies may affect advertising display but should not be required to use the study tools.
+      </p>
 
       <h2>Children</h2>
       <p>
@@ -63,8 +74,8 @@ function Privacy() {
 
       <h2>Your rights</h2>
       <p>
-        Because we don’t hold personal information about you, there is usually nothing for us
-        to access, correct or delete. You remain in control of the data stored in your own
+        Because we don’t hold account or profile information about you, there is usually nothing
+        for us to access, correct or delete. You remain in control of the data stored in your own
         browser. If you believe your rights under POPIA have been affected, you may contact the{' '}
         <a href="https://inforegulator.org.za" target="_blank" rel="noreferrer">
           Information Regulator
@@ -74,8 +85,8 @@ function Privacy() {
 
       <h2>Changes</h2>
       <p>
-        If future features (such as optional accounts or a live AI assistant) change how data is
-        handled, this policy will be updated before they launch.
+        If future features change how data is handled, this policy will be updated before they
+        launch.
       </p>
     </LegalPage>
   )
