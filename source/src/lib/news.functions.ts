@@ -21,7 +21,7 @@ const EDUCATION_TERMS = /universit|college|campus|student|nsfas|bursar|funding|h
 function isRelevantSouthAfricanStory(title: string, sourceOrUrl = ''): boolean {
   const text = title + ' ' + sourceOrUrl
   const domain = sourceOrUrl.replace(/^https?:\\/\\//i, '').split('/')[0]
-  const localPublisher = SA_PUBLISHER_DOMAINS.test(domain) || /\\.ac\\.za\\b|\\.edu\\.za\\b/i.test(domain)
+  const localPublisher = SA_PUBLISHER_DOMAINS.test(domain) || SA_PUBLISHER_DOMAINS.test(sourceOrUrl) || /\\.ac\\.za\\b|\\.edu\\.za\\b/i.test(sourceOrUrl)
   return EDUCATION_TERMS.test(title) && (SA_HIGHER_ED_TERMS.test(text) || localPublisher)
 }
 let cached: { at: number; data: NewsPayload } | null = null
