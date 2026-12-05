@@ -49,7 +49,16 @@ async function readPdf(file: File): Promise<DocData> {
   for (let n = 1; n <= pdf.numPages; n++) {
     const page = await pdf.getPage(n)
     const content = await page.getTextContent()
-    pages.push((content.items as any[]).filter((item) => typeof item.str === 'string').map((item) => item.str).join(' '))
+    const rows = new Map<number, string[]>()
+    for (const item of content.items as any[]) {
+      if (typeof item.str !== 'string' || !item.str.trim()) continue
+      const y = Math.round(Number(item.transform?.[5] ?? 0))
+      const row = rows.get(y) ?? []
+      row.push(item.str)
+      rows.set(y, row)
+    }
+    const orderedRows = [...rows.entries()].sort((a, b) => b[0] - a[0])
+    pages.push(orderedRows.map(([, words]) => words.join(' ').trim()).join('\\n'))
   }
   return { name: file.name, text: pages.join('\n\n'), pages: pdf.numPages }
 }
