@@ -8,6 +8,7 @@ import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
 import { AdsterraAds } from '@/components/adsterra-ads'
 import { MonetagServiceWorker } from '@/components/monetag-service-worker'
+import { MonetagZoneAd } from '@/components/monetag-zone-ad'
 
 import '../styles.css'
 
@@ -82,6 +83,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <TooltipProvider>
           <CompanionProvider>
             <MonetagServiceWorker />
+            <MonetagZoneAd />
             <div className="flex min-h-screen flex-col">
               <SiteHeader />
               <main className="flex-1">{children}</main>
