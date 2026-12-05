@@ -130,8 +130,6 @@ function Home() {
             <div className="absolute -inset-3 -z-10 rotate-2 rounded-[2rem] bg-sun/50" aria-hidden />
             <img
               src="/img/hero-campus.png"
-              srcSet="/.netlify/images?url=/img/hero-campus.png&w=640&fm=webp&q=80 640w, /img/hero-campus.png 1100w"
-              sizes="(min-width: 1024px) 560px, 100vw"
               alt="Illustration of students walking and studying on a South African campus lawn under jacaranda trees"
               width={1376}
               height={768}
