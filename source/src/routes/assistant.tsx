@@ -85,6 +85,7 @@ function Assistant() {
   const [thinking, setThinking] = useState(false)
   const [activeTool, setActiveTool] = useState<ToolKey | null>(null)
   const [file, setFile] = useState<DocData | null>(null)
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notes, setNotes] = useState('')
@@ -127,8 +128,10 @@ function Assistant() {
       else throw new Error('Choose a PDF, DOCX, TXT, MD or CSV file.')
       if (!result.text.trim()) throw new Error('No selectable text was found in this file. Scanned PDFs need OCR first.')
       setFile(result)
+      setUploadedFile(selected)
     } catch (e) {
       setFile(null)
+      setUploadedFile(null)
       setError(e instanceof Error ? e.message : 'Could not read this file.')
     } finally {
       setBusy(false)
@@ -204,7 +207,7 @@ function Assistant() {
             <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><ToolIcon className="size-5" /></span>
             <div><h3 className="font-display text-xl font-bold">{selected.title}</h3><p className="text-xs text-muted-foreground">Free browser-based tool</p></div>
           </div>
-          <Button variant="ghost" size="icon" onClick={() => { setActiveTool(null); setFile(null); setError('') }} aria-label="Close tool"><X /></Button>
+          <Button variant="ghost" size="icon" onClick={() => { setActiveTool(null); setFile(null); setUploadedFile(null); setError('') }} aria-label="Close tool"><X /></Button>
         </div>
 
         {(activeTool === 'pdf-word' || activeTool === 'word-pdf' || activeTool === 'editor') && (
@@ -224,7 +227,7 @@ function Assistant() {
               </span>
               <input ref={inputRef} type="file" className="hidden" accept={activeTool === 'pdf-word' || activeTool === 'editor' ? '.pdf' : '.docx'} onChange={(e) => void handleFile(e.target.files?.[0])} />
             </div>
-            {file && <div className="mt-3 flex items-center gap-2 rounded-lg bg-secondary p-3 text-sm"><FileText className="size-4" /><span className="min-w-0 flex-1 truncate">{file.name}</span><span className="text-xs text-muted-foreground">{file.text.length.toLocaleString()} chars</span><Button variant="ghost" size="icon" onClick={() => setFile(null)} aria-label="Remove file"><X className="size-4" /></Button></div>}
+            {file && <div className="mt-3 flex items-center gap-2 rounded-lg bg-secondary p-3 text-sm"><FileText className="size-4" /><span className="min-w-0 flex-1 truncate">{file.name}</span><span className="text-xs text-muted-foreground">{file.text.length.toLocaleString()} chars</span><Button variant="ghost" size="icon" onClick={() => { setFile(null); setUploadedFile(null) }} aria-label="Remove file"><X className="size-4" /></Button></div>}
             {file && activeTool !== 'editor' && <Button className="mt-3" onClick={() => void runConversion()} disabled={busy}><Download className="mr-2 size-4" />{activeTool === 'pdf-word' ? 'Download Word document' : 'Download PDF'}</Button>}
             {file && activeTool === 'editor' && (
               <div className="mt-4 space-y-4">
@@ -243,7 +246,7 @@ function Assistant() {
                   setBusy(true); setError('')
                   try {
                     const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib')
-                    const source = inputRef.current?.files?.[0]
+                    const source = uploadedFile
                     if (!source) throw new Error('Please upload the PDF again before exporting.')
                     const pdf = await PDFDocument.load(await source.arrayBuffer())
                     const pageNumber = Math.floor(Number(editPage))
@@ -322,7 +325,7 @@ function Assistant() {
       <section aria-labelledby="coming-heading" className="mb-9">
         <div className="mb-4"><p className="text-xs font-bold tracking-[0.16em] text-primary uppercase">More in CampusAI</p><h2 id="coming-heading" className="font-display text-2xl font-bold">Study and document tools</h2><p className="mt-1 text-sm text-muted-foreground">Choose a tool to open it. Document processing runs in your browser.</p></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {tools.map((tool) => <button type="button" key={tool.key} onClick={() => { setActiveTool(tool.key); setFile(null); setError('') }} className={cn('rounded-2xl border bg-card p-4 text-left transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', activeTool === tool.key && 'border-primary ring-1 ring-primary')}><div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-secondary text-foreground"><tool.icon className="size-5" /></span><div><h3 className="font-semibold">{tool.title}</h3><span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">Open tool</span></div></div><p className="mt-3 text-sm leading-relaxed text-muted-foreground">{tool.description}</p></button>)}
+          {tools.map((tool) => <button type="button" key={tool.key} onClick={() => { setActiveTool(tool.key); setFile(null); setUploadedFile(null); setError('') }} className={cn('rounded-2xl border bg-card p-4 text-left transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', activeTool === tool.key && 'border-primary ring-1 ring-primary')}><div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-secondary text-foreground"><tool.icon className="size-5" /></span><div><h3 className="font-semibold">{tool.title}</h3><span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300">Open tool</span></div></div><p className="mt-3 text-sm leading-relaxed text-muted-foreground">{tool.description}</p></button>)}
         </div>
         {toolPanel()}
       </section>
