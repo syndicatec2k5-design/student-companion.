@@ -46,8 +46,11 @@ async function readPdf(file: File): Promise<DocData> {
   const pdfjsLib = ('default' in pdfjsModule && pdfjsModule.default
     ? pdfjsModule.default
     : pdfjsModule) as typeof pdfjsModule
-  const worker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')
-  pdfjsLib.GlobalWorkerOptions.workerSrc = worker.default
+  // Serve the matching PDF.js worker from jsDelivr instead of a Vite-emitted
+  // .mjs asset. Cloudflare Workers can otherwise return an asset response that
+  // the browser cannot import as a module worker.
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.4.296/legacy/build/pdf.worker.min.mjs'
   const pdf = await pdfjsLib.getDocument({
     data: new Uint8Array(await file.arrayBuffer()),
     useSystemFonts: true,
