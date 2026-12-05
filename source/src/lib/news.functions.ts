@@ -3,7 +3,7 @@ import { fallbackNews, type NewsItem, type NewsTopic } from '@/data/fixtures'
 
 type NewsPayload = { items: NewsItem[]; live: boolean; fetchedAt: string; provider?: string }
 type FeedItem = { title: string; link: string; source: string; pubDate: string; guid: string }
-type GdeltArticle = { title?: string; url?: string; domain?: string; seendate?: string; language?: string; sourcecountry?: string }
+type GdeltArticle = { title?: string; url?: string; domain?: string; seendate?: string }
 
 const TOPIC_QUERIES: Record<NewsTopic, string> = {
   Funding: 'NSFAS OR bursary OR "student funding" South Africa',
@@ -17,26 +17,25 @@ let cached: { at: number; data: NewsPayload } | null = null
 
 function clean(value: string): string {
   return value
-    .replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, '$1')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([\\da-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))
-    .replace(/\\s+/g, ' ').trim()
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([\da-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/\s+/g, ' ').trim()
 }
 
 function tag(xml: string, name: string): string {
-  const escaped = name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')
-  const match = xml.match(new RegExp('<(?:[\\w.-]+:)?' + escaped + '\\b[^>]*>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?' + escaped + '\\s*>', 'i'))
+  const match = xml.match(new RegExp('<(?:[\\w.-]+:)?' + name + '\\b[^>]*>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?' + name + '\\s*>', 'i'))
   return clean(match?.[1] ?? '')
 }
 
 function parseFeed(xml: string): FeedItem[] {
-  const blocks = xml.match(/<(?:[\\w.-]+:)?(?:item|entry)\\b[\\s\\S]*?<\\/(?:[\\w.-]+:)?(?:item|entry)\\s*>/gi) ?? []
+  const blocks = xml.match(/<(?:[\w.-]+:)?(?:item|entry)\b[\s\S]*?<\/(?:[\w.-]+:)?(?:item|entry)\s*>/gi) ?? []
   return blocks.map((block) => {
-    const linkTag = block.match(/<(?:[\\w.-]+:)?link\\b([^>]*)>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?link\\s*>|<(?:[\\w.-]+:)?link\\b([^>]*)\\/?\\s*>/i)
-    const href = (linkTag?.[1] ?? linkTag?.[3] ?? '').match(/\\bhref=["']([^"']+)["']/i)?.[1]
+    const linkTag = block.match(/<(?:[\w.-]+:)?link\b([^>]*)>([\s\S]*?)<\/(?:[\w.-]+:)?link\s*>|<(?:[\w.-]+:)?link\b([^>]*)\/?\s*>/i)
+    const href = (linkTag?.[1] ?? linkTag?.[3] ?? '').match(/\bhref=["']([^"']+)["']/i)?.[1]
     const link = clean(linkTag?.[2] ?? '') || href || tag(block, 'link')
     return {
       title: tag(block, 'title'),
@@ -45,7 +44,7 @@ function parseFeed(xml: string): FeedItem[] {
       pubDate: tag(block, 'pubDate') || tag(block, 'published') || tag(block, 'updated') || tag(block, 'date'),
       guid: tag(block, 'guid') || tag(block, 'id') || link,
     }
-  }).filter((item) => item.title && /^https?:\\/\\//i.test(item.link))
+  }).filter((item) => item.title && /^https?:\/\//i.test(item.link))
 }
 
 function topicFor(title: string): NewsTopic {
@@ -57,9 +56,8 @@ function topicFor(title: string): NewsTopic {
 
 function isoDate(value?: string): string | undefined {
   if (!value) return undefined
-  // GDELT dates are commonly formatted as YYYYMMDDTHHmmssZ.
-  const normalised = /^\\d{8}T\\d{6}Z$/.test(value)
-    ? value.replace(/^(\\d{4})(\\d{2})(\\d{2})T/, '$1-$2-$3T').replace('Z', '.000Z')
+  const normalised = /^\d{8}T\d{6}Z$/.test(value)
+    ? value.replace(/^(\d{4})(\d{2})(\d{2})T/, '$1-$2-$3T').replace('Z', '.000Z')
     : value
   const time = Date.parse(normalised)
   return Number.isNaN(time) ? undefined : new Date(time).toISOString()
@@ -80,16 +78,10 @@ async function request(url: string): Promise<string> {
   }
 }
 
-/** Primary provider: GDELT's public news index, queried from the Cloudflare server. */
 async function fetchGdelt(): Promise<NewsItem[]> {
   const query = '("South Africa" OR South African) (university OR universities OR student OR NSFAS OR bursary OR "higher education")'
   const params = new URLSearchParams({
-    query,
-    mode: 'ArtList',
-    format: 'json',
-    maxrecords: '50',
-    sort: 'DateDesc',
-    timespan: '7d',
+    query, mode: 'ArtList', format: 'json', maxrecords: '50', sort: 'DateDesc', timespan: '7d',
   })
   const raw = await request('https://api.gdeltproject.org/api/v2/doc/doc?' + params.toString())
   const payload = JSON.parse(raw) as { articles?: GdeltArticle[] }
@@ -98,7 +90,7 @@ async function fetchGdelt(): Promise<NewsItem[]> {
   return articles.flatMap((article, index) => {
     const url = article.url ?? ''
     const title = clean(article.title ?? '')
-    if (!title || !/^https?:\\/\\//i.test(url) || seen.has(url)) return []
+    if (!title || !/^https?:\/\//i.test(url) || seen.has(url)) return []
     seen.add(url)
     return [{
       id: 'gdelt-' + index + '-' + url.slice(-24),
@@ -123,18 +115,14 @@ async function fetchTopic(topic: NewsTopic): Promise<NewsItem[]> {
   for (const url of feedUrls(TOPIC_QUERIES[topic])) {
     try {
       const xml = await request(url)
-      if (!/<(?:[\\w.-]+:)?(?:item|entry)\\b/i.test(xml)) continue
+      if (!/<(?:[\w.-]+:)?(?:item|entry)\b/i.test(xml)) continue
       return parseFeed(xml).slice(0, 10).map((entry, index) => {
-        const source = entry.source.replace(/\\s+-\\s+Google News$/i, '').trim() || 'News'
+        const source = entry.source.replace(/\s+-\s+Google News$/i, '').trim() || 'News'
         let title = entry.title
         if (title.endsWith(' - ' + source)) title = title.slice(0, -(source.length + 3))
         return {
           id: topic + '-' + index + '-' + entry.guid.slice(-24),
-          title,
-          source,
-          url: entry.link,
-          topic,
-          published: isoDate(entry.pubDate),
+          title, source, url: entry.link, topic, published: isoDate(entry.pubDate),
         }
       })
     } catch (error) {
@@ -144,7 +132,6 @@ async function fetchTopic(topic: NewsTopic): Promise<NewsItem[]> {
   return []
 }
 
-/** Live South African higher-education headlines; official guides are outage fallback only. */
 export const getNews = createServerFn({ method: 'GET' }).handler(async (): Promise<NewsPayload> => {
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.data
 
