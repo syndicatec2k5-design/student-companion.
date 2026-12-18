@@ -41,38 +41,43 @@ const tools: { key: ToolKey; title: string; description: string; icon: typeof Fi
 const MAX_BYTES = 20 * 1024 * 1024
 
 async function readPdf(file: File): Promise<DocData> {
-  // Use the legacy PDF.js build for broader browser compatibility.
+  // Keep PDF.js and its worker on the same pinned version.
   const pdfjsModule = await import('pdfjs-dist/legacy/build/pdf.mjs')
   const pdfjsLib = ('default' in pdfjsModule && pdfjsModule.default
     ? pdfjsModule.default
     : pdfjsModule) as typeof pdfjsModule
-  // Serve the matching PDF.js worker from jsDelivr instead of a Vite-emitted
-  // .mjs asset. Cloudflare Workers can otherwise return an asset response that
-  // the browser cannot import as a module worker.
   pdfjsLib.GlobalWorkerOptions.workerSrc =
     'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.7.284/legacy/build/pdf.worker.min.mjs'
+
   const pdf = await pdfjsLib.getDocument({
     data: new Uint8Array(await file.arrayBuffer()),
     useSystemFonts: true,
   }).promise
   const pages: string[] = []
-  for (let n = 1; n <= pdf.numPages; n++) {
-    const page = await pdf.getPage(n)
-    const content = await page.getTextContent()
-    const rows = new Map<number, string[]>()
-    for (const item of content.items as any[]) {
-      if (typeof item.str !== 'string' || !item.str.trim()) continue
-      const y = Math.round(Number(item.transform?.[5] ?? 0))
-      const row = rows.get(y) ?? []
-      row.push(item.str)
-      rows.set(y, row)
+  try {
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const page = await pdf.getPage(n)
+      try {
+        const content = await page.getTextContent()
+        const rows = new Map<number, string[]>()
+        for (const item of content.items as any[]) {
+          if (typeof item.str !== 'string' || !item.str.trim()) continue
+          const y = Math.round(Number(item.transform?.[5] ?? 0))
+          const row = rows.get(y) ?? []
+          row.push(item.str)
+          rows.set(y, row)
+        }
+        const orderedRows = [...rows.entries()].sort((a, b) => b[0] - a[0])
+        pages.push(orderedRows.map(([, words]) => words.join(' ').trim()).join('\n'))
+      } finally {
+        page.cleanup()
+      }
     }
-    const orderedRows = [...rows.entries()].sort((a, b) => b[0] - a[0])
-    pages.push(orderedRows.map(([, words]) => words.join(' ').trim()).join('\\n'))
+    return { name: file.name, text: pages.join('\n\n'), pages: pdf.numPages }
+  } finally {
+    await pdf.destroy()
   }
-  return { name: file.name, text: pages.join('\n\n'), pages: pdf.numPages }
 }
-
 
 // Exact-layout PDF -> Word conversion. Each PDF page is rendered at high
 // resolution and placed as a full-page image on a matching-size Word page.
@@ -98,20 +103,29 @@ async function convertPdfToExactWord(file: File, base: string) {
   const { Document, ImageRun, Packer, Paragraph, SectionType } = await import('docx')
   const sections: any[] = []
   let totalPixels = 0
+  const MAX_TOTAL_PIXELS = 100_000_000
 
   try {
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
       const page = await pdf.getPage(pageNumber)
       const viewport = page.getViewport({ scale: 1 })
+      const pageWidthTwips = Math.round(viewport.width * 20)
+      const pageHeightTwips = Math.round(viewport.height * 20)
+      if (pageWidthTwips > 31680 || pageHeightTwips > 31680) {
+        page.cleanup()
+        throw new Error('Page ' + pageNumber + ' is larger than Word’s 22-inch page limit.')
+      }
+      const basePixels = Math.max(1, viewport.width * viewport.height)
+      const remainingPixels = MAX_TOTAL_PIXELS - totalPixels
       const scale = Math.min(
         2.25,
-        Math.sqrt(180_000_000 / Math.max(1, totalPixels + viewport.width * viewport.height)),
+        Math.sqrt(remainingPixels / basePixels),
         12000 / viewport.width,
         12000 / viewport.height,
       )
       const renderViewport = page.getViewport({ scale: Math.max(1, scale) })
       const pixelCount = Math.ceil(renderViewport.width) * Math.ceil(renderViewport.height)
-      if (totalPixels + pixelCount > 180_000_000) {
+      if (pixelCount > remainingPixels || totalPixels + pixelCount > MAX_TOTAL_PIXELS) {
         page.cleanup()
         throw new Error('This PDF is too large to convert safely in one pass. Split it into smaller files.')
       }
@@ -141,13 +155,6 @@ async function convertPdfToExactWord(file: File, base: string) {
       // dimensions are CSS pixels at 96 dpi, so convert physical size by 4/3.
       const wordWidth = viewport.width * (4 / 3)
       const wordHeight = viewport.height * (4 / 3)
-      const pageWidthTwips = Math.round(viewport.width * 20)
-      const pageHeightTwips = Math.round(viewport.height * 20)
-      if (pageWidthTwips > 31680 || pageHeightTwips > 31680) {
-        page.cleanup()
-        throw new Error('Page ' + pageNumber + ' is larger than Word’s 22-inch page limit.')
-      }
-
       sections.push({
         properties: {
           type: SectionType.NEXT_PAGE,
@@ -197,7 +204,7 @@ function downloadBlob(blob: Blob, name: string) {
   anchor.href = url
   anchor.download = name
   anchor.click()
-  URL.revokeObjectURL(url)
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function Assistant() {
@@ -268,8 +275,8 @@ function Assistant() {
     try {
       const base = file.name.replace(/\.[^.]+$/, '')
       if (activeTool === 'pdf-word') {
-        const { Document, Packer, Paragraph } = await import('docx')
-        await convertPdfToExactWord(uploadedFile!, base)
+        if (!uploadedFile) throw new Error('Please upload the PDF again before converting.')
+        await convertPdfToExactWord(uploadedFile, base)
       } else if (activeTool === 'word-pdf') {
         const { jsPDF } = await import('jspdf')
         const pdf = new jsPDF({ unit: 'mm', format: 'a4' })
@@ -295,8 +302,8 @@ function Assistant() {
         }
         pdf.save(base + '.pdf')
       }
-    } catch {
-      setError('Conversion failed. Please try another document.')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Conversion failed. Please try another document.')
     } finally { setBusy(false) }
   }
 
