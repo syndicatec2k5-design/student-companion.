@@ -40,7 +40,7 @@ const tools: { key: ToolKey; title: string; description: string; icon: typeof Fi
 
 const MAX_BYTES = 20 * 1024 * 1024
 
-async function readPdf(file: File, allowImageOnly = false): Promise<DocData> {
+async function readPdf(file: File): Promise<DocData> {
   // Use the legacy PDF.js build for broader browser compatibility.
   const pdfjsModule = await import('pdfjs-dist/legacy/build/pdf.mjs')
   const pdfjsLib = ('default' in pdfjsModule && pdfjsModule.default
@@ -356,7 +356,8 @@ function Assistant() {
               </span>
               <input ref={inputRef} type="file" className="hidden" accept={activeTool === 'pdf-word' || activeTool === 'editor' ? '.pdf' : '.docx'} onChange={(e) => void handleFile(e.target.files?.[0])} />
             </div>
-            {file && <div className="mt-3 flex items-center gap-2 rounded-lg bg-secondary p-3 text-sm"><FileText className="size-4" /><span className="min-w-0 flex-1 truncate">{file.name}</span><span className="text-xs text-muted-foreground">{file.text.length.toLocaleString()} chars</span><Button variant="ghost" size="icon" onClick={() => { setFile(null); setUploadedFile(null) }} aria-label="Remove file"><X className="size-4" /></Button></div>}
+            {file && <div className="mt-3 flex items-center gap-2 rounded-lg bg-secondary p-3 text-sm"><FileText className="size-4" /><span className="min-w-0 flex-1 truncate">{file.name}</span><span className="text-xs text-muted-foreground">{file.pages ? `${file.pages} pages` : `${file.text.length.toLocaleString()} chars`}</span><Button variant="ghost" size="icon" onClick={() => { setFile(null); setUploadedFile(null) }} aria-label="Remove file"><X className="size-4" /></Button></div>}
+            {file && activeTool === 'pdf-word' && <p className="mt-3 rounded-lg bg-secondary/70 p-3 text-xs leading-relaxed text-muted-foreground">Exact layout mode: each PDF page is preserved as a high-resolution image in Word. This keeps the visual layout and word positions, but the page text will not be directly editable.</p>}
             {file && activeTool !== 'editor' && <Button className="mt-3" onClick={() => void runConversion()} disabled={busy}><Download className="mr-2 size-4" />{activeTool === 'pdf-word' ? 'Download Word document' : 'Download PDF'}</Button>}
             {file && activeTool === 'editor' && (
               <div className="mt-4 space-y-4">
