@@ -232,8 +232,10 @@ export const universities: University[] = [
     lms: 'Blackboard Learn',
     library: 'https://www.ufs.ac.za/library',
     campuses: [
-      { name: 'Bloemfontein', lat: -29.11, lng: 26.1857 },
-      { name: 'Qwaqwa', lat: -28.4797, lng: 28.8222 },
+      // University-published GPS points: /about-the-ufs/visit-the-ufs/maps-of-our-campuses.
+      { name: 'Bloemfontein', lat: -29.107376, lng: 26.187284 },
+      { name: 'South Campus', lat: -29.181819, lng: 26.216364 },
+      { name: 'Qwaqwa', lat: -28.486241, lng: 28.823281 },
     ],
     hue: 15,
   },
@@ -292,6 +294,8 @@ export const universities: University[] = [
     library: 'https://www.ufh.ac.za/library',
     campuses: [
       { name: 'Alice', lat: -32.7856, lng: 26.8455 },
+      // Pin from UFH's directions link for 50 Independence Avenue: https://maps.app.goo.gl/nBmURX5No2HShDSM7
+      { name: 'Bhisho', lat: -32.861796, lng: 27.4282455 },
       { name: 'East London', lat: -33.0151, lng: 27.9061 },
     ],
     hue: 210,
@@ -322,7 +326,11 @@ export const universities: University[] = [
     website: 'https://www.unizulu.ac.za',
     lms: 'Moodle',
     library: 'https://www.unizulu.ac.za/library/',
-    campuses: [{ name: 'KwaDlangezwa', lat: -28.8517, lng: 31.8486 }],
+    campuses: [
+      // University-published library GPS points: https://library.unizulu.ac.za/lis/locate_us
+      { name: 'KwaDlangezwa', lat: -28.835223, lng: 31.844456 },
+      { name: 'Richards Bay', lat: -28.782118, lng: 32.038926 },
+    ],
     hue: 30,
   },
   {

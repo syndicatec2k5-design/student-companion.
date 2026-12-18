@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import {
+  Backpack,
   BookOpen,
   Bot,
   ChevronDown,
@@ -13,6 +14,7 @@ import {
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -25,6 +27,7 @@ import { useCompanion } from '@/lib/companion-store'
 export const navItems = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/maps', label: 'Campus maps', icon: Map },
+  { to: '/tools', label: 'Student tools', icon: Backpack },
   { to: '/study', label: 'Study hub', icon: BookOpen },
   { to: '/news', label: 'Daily news', icon: Newspaper },
   { to: '/explore', label: 'Explore nearby', icon: Compass },
@@ -33,7 +36,11 @@ export const navItems = [
 
 export function Logo() {
   return (
-    <Link to="/" className="group flex items-center gap-2.5" aria-label="Student Companion home">
+    <Link
+      to="/"
+      className="group flex items-center gap-2.5"
+      aria-label="Student Companion home"
+    >
       <span className="relative grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">
         <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden>
           <path
@@ -63,10 +70,17 @@ function UniButton({ compact = false }: { compact?: boolean }) {
   const { university, ready } = useCompanion()
   return (
     <UniversityPicker>
-      <Button variant="outline" className="h-10 gap-2 rounded-full pr-3 pl-1.5" aria-label="Choose university">
+      <Button
+        variant="outline"
+        className="h-10 gap-2 rounded-full pr-3 pl-1.5"
+        aria-label="Choose university"
+      >
         {ready && university ? (
           <>
-            <UniBadge u={university} className="size-7 rounded-full text-[9px]" />
+            <UniBadge
+              u={university}
+              className="size-7 rounded-full text-[9px]"
+            />
             <span className="max-w-32 truncate">{university.short}</span>
           </>
         ) : (
@@ -88,7 +102,10 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
       <div className="mx-auto flex h-16 max-w-content items-center gap-4 px-4 sm:px-6">
         <Logo />
-        <nav aria-label="Main" className="ml-4 hidden items-center gap-0.5 lg:flex">
+        <nav
+          aria-label="Main"
+          className="ml-4 hidden items-center gap-0.5 xl:flex"
+        >
           {navItems.map((item) => (
             <Link
               key={item.to}
@@ -106,29 +123,37 @@ export function SiteHeader() {
           </div>
           <Sheet>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="xl:hidden"
+                aria-label="Open menu"
+              >
                 <Menu className="size-5" />
               </Button>
             </SheetTrigger>
             <SheetContent side="right" className="w-80">
               <SheetHeader>
                 <SheetTitle className="font-display">Menu</SheetTitle>
-                <SheetDescription>Everything for campus life, in one place.</SheetDescription>
+                <SheetDescription>
+                  Everything for campus life, in one place.
+                </SheetDescription>
               </SheetHeader>
               <div className="px-4 sm:hidden">
                 <UniButton compact />
               </div>
               <nav aria-label="Mobile" className="flex flex-col gap-1 px-2">
                 {navItems.map((item) => (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium hover:bg-accent"
-                    activeProps={{ className: 'bg-secondary' }}
-                  >
-                    <item.icon className="size-4 text-primary" />
-                    {item.label}
-                  </Link>
+                  <SheetClose key={item.to} asChild>
+                    <Link
+                      to={item.to}
+                      className="flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium hover:bg-accent"
+                      activeProps={{ className: 'bg-secondary' }}
+                    >
+                      <item.icon className="size-4 text-primary" />
+                      {item.label}
+                    </Link>
+                  </SheetClose>
                 ))}
               </nav>
             </SheetContent>
