@@ -30,7 +30,7 @@ const availableTools = [
 ] as const
 
 const tools: { key: ToolKey; title: string; description: string; icon: typeof FileText }[] = [
-  { key: 'pdf-word', title: 'PDF to Word', description: 'Extract PDF text and download an editable Word document.', icon: FileText },
+  { key: 'pdf-word', title: 'PDF to Word', description: 'Preserve the original PDF page layout and word positions in Word.', icon: FileText },
   { key: 'word-pdf', title: 'Word to PDF', description: 'Convert a DOCX document into a shareable PDF.', icon: FileEdit },
   { key: 'editor', title: 'PDF editor', description: 'Add text annotations to a PDF and download your edited document.', icon: NotebookPen },
   { key: 'quiz', title: 'Notes to quizzes', description: 'Turn your notes into revision questions and flashcards.', icon: Sparkles },
@@ -40,7 +40,7 @@ const tools: { key: ToolKey; title: string; description: string; icon: typeof Fi
 
 const MAX_BYTES = 20 * 1024 * 1024
 
-async function readPdf(file: File): Promise<DocData> {
+async function readPdf(file: File, allowImageOnly = false): Promise<DocData> {
   // Use the legacy PDF.js build for broader browser compatibility.
   const pdfjsModule = await import('pdfjs-dist/legacy/build/pdf.mjs')
   const pdfjsLib = ('default' in pdfjsModule && pdfjsModule.default
@@ -71,6 +71,112 @@ async function readPdf(file: File): Promise<DocData> {
     pages.push(orderedRows.map(([, words]) => words.join(' ').trim()).join('\\n'))
   }
   return { name: file.name, text: pages.join('\n\n'), pages: pdf.numPages }
+}
+
+
+// Exact-layout PDF -> Word conversion. Each PDF page is rendered at high
+// resolution and placed as a full-page image on a matching-size Word page.
+// This deliberately prioritizes visual fidelity over editable text.
+async function convertPdfToExactWord(file: File, base: string) {
+  const pdfjsModule = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const pdfjsLib = ('default' in pdfjsModule && pdfjsModule.default
+    ? pdfjsModule.default
+    : pdfjsModule) as typeof pdfjsModule
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdn.jsdelivr.net/npm/pdfjs-dist@5.7.284/legacy/build/pdf.worker.min.mjs'
+
+  const pdf = await pdfjsLib.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    useSystemFonts: true,
+  }).promise
+
+  if (pdf.numPages > 80) {
+    await pdf.destroy()
+    throw new Error('Exact-layout conversion supports up to 80 pages at a time. Split this PDF and try again.')
+  }
+
+  const { Document, ImageRun, Packer, Paragraph, SectionType } = await import('docx')
+  const sections: any[] = []
+  let totalPixels = 0
+
+  try {
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber)
+      const viewport = page.getViewport({ scale: 1 })
+      const scale = Math.min(
+        2.25,
+        Math.sqrt(180_000_000 / Math.max(1, totalPixels + viewport.width * viewport.height)),
+        12000 / viewport.width,
+        12000 / viewport.height,
+      )
+      const renderViewport = page.getViewport({ scale: Math.max(1, scale) })
+      const pixelCount = Math.ceil(renderViewport.width) * Math.ceil(renderViewport.height)
+      if (totalPixels + pixelCount > 180_000_000) {
+        page.cleanup()
+        throw new Error('This PDF is too large to convert safely in one pass. Split it into smaller files.')
+      }
+      totalPixels += pixelCount
+
+      const canvas = window.document.createElement('canvas')
+      canvas.width = Math.ceil(renderViewport.width)
+      canvas.height = Math.ceil(renderViewport.height)
+      const context = canvas.getContext('2d', { alpha: false })
+      if (!context) throw new Error('Your browser could not create a page-rendering canvas.')
+      context.fillStyle = '#ffffff'
+      context.fillRect(0, 0, canvas.width, canvas.height)
+      await page.render({
+        canvasContext: context,
+        viewport: renderViewport,
+        background: '#ffffff',
+      }).promise
+
+      const imageBlob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Could not render PDF page ' + pageNumber + '.')), 'image/png')
+      })
+      const imageData = new Uint8Array(await imageBlob.arrayBuffer())
+      canvas.width = 0
+      canvas.height = 0
+
+      // PDF.js page dimensions are CSS pixels at 72 dpi. docx ImageRun
+      // dimensions are CSS pixels at 96 dpi, so convert physical size by 4/3.
+      const wordWidth = viewport.width * (4 / 3)
+      const wordHeight = viewport.height * (4 / 3)
+      const pageWidthTwips = Math.round(viewport.width * 20)
+      const pageHeightTwips = Math.round(viewport.height * 20)
+      if (pageWidthTwips > 31680 || pageHeightTwips > 31680) {
+        page.cleanup()
+        throw new Error('Page ' + pageNumber + ' is larger than Word’s 22-inch page limit.')
+      }
+
+      sections.push({
+        properties: {
+          type: SectionType.NEXT_PAGE,
+          page: {
+            size: { width: pageWidthTwips, height: pageHeightTwips },
+            margin: { top: 0, right: 0, bottom: 0, left: 0 },
+          },
+        },
+        children: [
+          new Paragraph({
+            spacing: { before: 0, after: 0 },
+            children: [
+              new ImageRun({
+                data: imageData,
+                transformation: { width: wordWidth, height: wordHeight },
+              }),
+            ],
+          }),
+        ],
+      })
+      page.cleanup()
+    }
+  } finally {
+    await pdf.destroy()
+  }
+
+  const document = new Document({ sections })
+  const blob = await Packer.toBlob(document)
+  downloadBlob(blob, base + '-exact-layout.docx')
 }
 
 async function readDocx(file: File): Promise<DocData> {
@@ -142,7 +248,7 @@ function Assistant() {
       else if (ext === 'docx') result = await readDocx(selected)
       else if (['txt', 'md', 'csv'].includes(ext ?? '')) result = { name: selected.name, text: await selected.text() }
       else throw new Error('Choose a PDF, DOCX, TXT, MD or CSV file.')
-      if (!result.text.trim()) throw new Error('No selectable text was found in this file. Scanned PDFs need OCR first.')
+      if (!result.text.trim() && activeTool !== 'pdf-word') throw new Error('No selectable text was found in this file. Scanned PDFs can still be converted with PDF to Word.')
       setFile(result)
       setUploadedFile(selected)
     } catch (e) {
@@ -163,8 +269,7 @@ function Assistant() {
       const base = file.name.replace(/\.[^.]+$/, '')
       if (activeTool === 'pdf-word') {
         const { Document, Packer, Paragraph } = await import('docx')
-        const doc = new Document({ sections: [{ children: file.text.split(/\r?\n+/).map((line) => new Paragraph(line)) }] })
-        downloadBlob(await Packer.toBlob(doc), base + '.docx')
+        await convertPdfToExactWord(uploadedFile!, base)
       } else if (activeTool === 'word-pdf') {
         const { jsPDF } = await import('jspdf')
         const pdf = new jsPDF({ unit: 'mm', format: 'a4' })
