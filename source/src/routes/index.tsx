@@ -9,7 +9,6 @@ import {
   Newspaper,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Wallet,
 } from 'lucide-react'
 

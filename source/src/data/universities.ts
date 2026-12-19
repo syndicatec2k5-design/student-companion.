@@ -127,10 +127,12 @@ export const universities: University[] = [
     lms: 'UKZN Moodle (learn2025)',
     library: 'https://library.ukzn.ac.za',
     campuses: [
-      { name: 'Howard College', lat: -29.867, lng: 30.9806 },
-      { name: 'Westville', lat: -29.8178, lng: 30.9437 },
-      { name: 'Pietermaritzburg', lat: -29.6261, lng: 30.4036 },
-      { name: 'Edgewood', lat: -29.8215, lng: 30.8557 },
+      // University-published GPS points: https://ukzn.ac.za/about-ukzn/directions-to-campuses/
+      { name: 'Howard College', lat: -29.867145, lng: 30.976453 },
+      { name: 'Westville', lat: -29.817897, lng: 30.942771 },
+      { name: 'Pietermaritzburg', lat: -29.616819, lng: 30.394263 },
+      { name: 'Edgewood', lat: -29.817413, lng: 30.846677 },
+      { name: 'Medical School', lat: -29.874364, lng: 30.990272 },
     ],
     hue: 210,
   },
@@ -160,6 +162,12 @@ export const universities: University[] = [
     campuses: [
       { name: 'Pretoria', lat: -25.7317, lng: 28.163 },
       { name: 'Soshanguve', lat: -25.5402, lng: 28.0967 },
+      // Published GPS points: https://www.tut.ac.za/images/docs/study/2026General-Information-First-Year-Enrolment.pdf#page=106
+      { name: 'eMalahleni', lat: -25.879, lng: 29.236081 },
+      { name: 'Mbombela', lat: -25.500308, lng: 30.954731 },
+      { name: 'Polokwane', lat: -23.914114, lng: 29.449706 },
+      { name: 'Arcadia', lat: -25.744953, lng: 28.200053 },
+      { name: 'Arts', lat: -25.7406, lng: 28.196108 },
     ],
     hue: 200,
   },
@@ -232,8 +240,10 @@ export const universities: University[] = [
     lms: 'Blackboard Learn',
     library: 'https://www.ufs.ac.za/library',
     campuses: [
-      { name: 'Bloemfontein', lat: -29.11, lng: 26.1857 },
-      { name: 'Qwaqwa', lat: -28.4797, lng: 28.8222 },
+      // University-published GPS points: /about-the-ufs/visit-the-ufs/maps-of-our-campuses.
+      { name: 'Bloemfontein', lat: -29.107376, lng: 26.187284 },
+      { name: 'South Campus', lat: -29.181819, lng: 26.216364 },
+      { name: 'Qwaqwa', lat: -28.486241, lng: 28.823281 },
     ],
     hue: 15,
   },
@@ -292,6 +302,8 @@ export const universities: University[] = [
     library: 'https://www.ufh.ac.za/library',
     campuses: [
       { name: 'Alice', lat: -32.7856, lng: 26.8455 },
+      // Pin from UFH's directions link for 50 Independence Avenue: https://maps.app.goo.gl/nBmURX5No2HShDSM7
+      { name: 'Bhisho', lat: -32.861796, lng: 27.4282455 },
       { name: 'East London', lat: -33.0151, lng: 27.9061 },
     ],
     hue: 210,
@@ -322,7 +334,11 @@ export const universities: University[] = [
     website: 'https://www.unizulu.ac.za',
     lms: 'Moodle',
     library: 'https://www.unizulu.ac.za/library/',
-    campuses: [{ name: 'KwaDlangezwa', lat: -28.8517, lng: 31.8486 }],
+    campuses: [
+      // University-published library GPS points: https://library.unizulu.ac.za/lis/locate_us
+      { name: 'KwaDlangezwa', lat: -28.835223, lng: 31.844456 },
+      { name: 'Richards Bay', lat: -28.782118, lng: 32.038926 },
+    ],
     hue: 30,
   },
   {
@@ -336,8 +352,13 @@ export const universities: University[] = [
     lms: 'Moodle',
     library: 'https://library.dut.ac.za',
     campuses: [
-      { name: 'Steve Biko', lat: -29.8536, lng: 31.0066 },
-      { name: 'Ritson', lat: -29.8572, lng: 31.0039 },
+      // University-published map points: https://www.dut.ac.za/student_services/campus-locations/
+      { name: 'Steve Biko', lat: -29.852923, lng: 31.005968 },
+      { name: 'Ritson', lat: -29.850641, lng: 31.007337 },
+      { name: 'ML Sultan', lat: -29.849463, lng: 31.011211 },
+      { name: 'City Campus', lat: -29.860788, lng: 31.010702 },
+      { name: 'Riverside Campus', lat: -29.603510, lng: 30.395468 },
+      { name: 'Indumiso Campus', lat: -29.646524, lng: 30.349463 },
     ],
     hue: 200,
   },

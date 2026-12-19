@@ -1,7 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { Map } from 'lucide-react'
 
-import { CampusSwitcher, PageHeader, PickUniversityPrompt } from '@/components/page-header'
+import { CampusDirectory } from '@/components/campus-directory'
+import {
+  CampusSwitcher,
+  PageHeader,
+  PickUniversityPrompt,
+} from '@/components/page-header'
+import { CampusAreaGuide } from '@/components/campus-area-guide'
 import { PlaceExplorer } from '@/components/place-explorer'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -15,21 +21,26 @@ export const Route = createFileRoute('/maps')({
 })
 
 function CampusMaps() {
-  const { university, ready } = useCompanion()
+  const { university, campusIndex, ready } = useCompanion()
+  const campus = university?.campuses[campusIndex] ?? university?.campuses[0]
   return (
     <>
       <PageHeader
         eyebrow="Campus maps"
         icon={<Map className="size-4" />}
-        title={university ? `Find your way around ${university.short}` : 'Find your way around campus'}
+        title={
+          university
+            ? `Find your way around ${university.short}`
+            : 'Find your way around campus'
+        }
       >
-        Libraries, lecture venues, residences, cafeterias, clinics and sports facilities — mapped
-        by the OpenStreetMap community.
+        Find official campus links and explore useful places nearby, including
+        libraries, transport, clinics and food.
       </PageHeader>
       <div className="mx-auto max-w-content px-4 py-8 sm:px-6">
         {!ready ? (
           <Skeleton className="h-[480px] w-full rounded-xl" />
-        ) : !university ? (
+        ) : !university || !campus ? (
           <PickUniversityPrompt what="libraries, lecture venues, residences and food" />
         ) : (
           <div className="space-y-5">
@@ -41,7 +52,14 @@ function CampusMaps() {
                 </Button>
               </UniversityPicker>
             </div>
-            <PlaceExplorer categories={campusCategories} radius={1200} zoom={16} />
+            <CampusDirectory university={university} campus={campus} />
+            <CampusAreaGuide university={university} campus={campus} />
+            <PlaceExplorer
+              key={`${university.id}:${campus.name}`}
+              categories={campusCategories}
+              radius={1200}
+              zoom={16}
+            />
           </div>
         )}
       </div>

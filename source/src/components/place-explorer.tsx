@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, ExternalLink, Navigation, RefreshCw, Search } from 'lucide-react'
+import {
+  AlertTriangle,
+  ExternalLink,
+  Navigation,
+  RefreshCw,
+  Search,
+} from 'lucide-react'
 
 import { OsmMap, type MapMarker } from '@/components/osm-map'
 import { Button } from '@/components/ui/button'
@@ -16,7 +22,8 @@ import {
 } from '@/lib/osm-places'
 import { cn } from '@/lib/utils'
 
-type Status = 'loading' | 'ready' | 'error'
+type Result = { key: string; places: Place[] | null }
+const noPlaces: Place[] = []
 
 export function PlaceExplorer({
   categories,
@@ -29,30 +36,34 @@ export function PlaceExplorer({
 }) {
   const { university, campusIndex } = useCompanion()
   const campus = university?.campuses[campusIndex] ?? university?.campuses[0]
-  const [status, setStatus] = useState<Status>('loading')
-  const [places, setPlaces] = useState<Place[]>([])
+  const [result, setResult] = useState<Result | null>(null)
   const [filter, setFilter] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [activeId, setActiveId] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
 
+  const key = `${campus?.lat},${campus?.lng}:${radius}:${categories.map((c) => c.id).join(',')}:${attempt}`
+  const current = result?.key === key ? result : null
+  const status = !current ? 'loading' : current.places ? 'ready' : 'error'
+  const places = current?.places ?? noPlaces
+
   useEffect(() => {
     if (!campus) return
     const ctrl = new AbortController()
-    setStatus('loading')
-    setActiveId(null)
     fetchPlaces(campus, categories, radius, ctrl.signal)
-      .then((p) => {
-        setPlaces(p)
-        setStatus('ready')
+      .then((places) => {
+        if (!ctrl.signal.aborted) setResult({ key, places })
       })
       .catch(() => {
-        if (!ctrl.signal.aborted) setStatus('error')
+        if (!ctrl.signal.aborted) setResult({ key, places: null })
       })
     return () => ctrl.abort()
-  }, [campus, categories, radius, attempt])
+  }, [campus, categories, radius, key])
 
-  const byCat = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c])), [categories])
+  const byCat = useMemo(
+    () => Object.fromEntries(categories.map((c) => [c.id, c])),
+    [categories],
+  )
 
   const counts = useMemo(() => {
     const out: Record<string, number> = {}
@@ -93,13 +104,16 @@ export function PlaceExplorer({
           activeId={activeId}
           onSelect={(id) => {
             setActiveId(id)
-            document.getElementById(`place-${id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+            document
+              .getElementById(`place-${id}`)
+              ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
           }}
           className="h-[420px] lg:sticky lg:top-24 lg:h-[640px]"
         />
         <p className="mt-2 text-xs text-muted-foreground">
-          ★ marks the {campus.name} campus centre. Places come live from OpenStreetMap, a map
-          anyone can improve — missing something?{' '}
+          ★ marks the approximate {campus.name} campus centre. Live results are
+          community-mapped places around that point, including places off
+          campus. Confirm hours and access with the venue. Missing something?{' '}
           <a
             className="underline underline-offset-2 hover:text-foreground"
             href={`https://www.openstreetmap.org/#map=17/${campus.lat}/${campus.lng}`}
@@ -113,9 +127,16 @@ export function PlaceExplorer({
       </div>
 
       <div className="order-1 flex min-w-0 flex-col gap-3 lg:order-2">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter places">
+        <div
+          className="flex flex-wrap gap-1.5"
+          role="group"
+          aria-label="Filter places"
+        >
           <Chip active={!filter} onClick={() => setFilter(null)}>
-            All {status === 'ready' && <span className="opacity-60">{places.length}</span>}
+            All{' '}
+            {status === 'ready' && (
+              <span className="opacity-60">{places.length}</span>
+            )}
           </Chip>
           {categories.map((c) => (
             <Chip
@@ -125,7 +146,9 @@ export function PlaceExplorer({
               color={c.color}
             >
               <span aria-hidden>{c.icon}</span> {c.label}
-              {status === 'ready' && <span className="opacity-60">{counts[c.id] ?? 0}</span>}
+              {status === 'ready' && (
+                <span className="opacity-60">{counts[c.id] ?? 0}</span>
+              )}
             </Chip>
           ))}
         </div>
@@ -142,7 +165,11 @@ export function PlaceExplorer({
 
         <div className="rounded-xl border bg-card">
           {status === 'loading' && (
-            <ul className="divide-y" aria-busy="true" aria-label="Loading places">
+            <ul
+              className="divide-y"
+              aria-busy="true"
+              aria-label="Loading places"
+            >
               {Array.from({ length: 7 }).map((_, i) => (
                 <li key={i} className="flex items-center gap-3 p-3">
                   <Skeleton className="size-9 rounded-lg" />
@@ -160,10 +187,17 @@ export function PlaceExplorer({
               <AlertTriangle className="mx-auto size-6 text-clay" />
               <p className="font-medium">OpenStreetMap is busy right now</p>
               <p className="text-sm text-muted-foreground">
-                The free map service limits how often places can be loaded. Give it a moment
-                and try again.
+                The free map service limits how often places can be loaded. Give
+                it a moment and try again.
               </p>
-              <Button variant="outline" size="sm" onClick={() => setAttempt((a) => a + 1)}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setActiveId(null)
+                  setAttempt((a) => a + 1)
+                }}
+              >
                 <RefreshCw /> Try again
               </Button>
             </div>
@@ -172,13 +206,16 @@ export function PlaceExplorer({
           {status === 'ready' && visible.length === 0 && (
             <p className="p-6 text-center text-sm text-muted-foreground">
               {places.length === 0
-                ? 'No named places are mapped here yet.'
+                ? 'No places in these categories were returned for this area.'
                 : 'Nothing matches that filter — try another category.'}
             </p>
           )}
 
           {status === 'ready' && visible.length > 0 && (
-            <ul className="max-h-[540px] divide-y overflow-y-auto" aria-label="Places">
+            <ul
+              className="max-h-[540px] divide-y overflow-y-auto"
+              aria-label="Places"
+            >
               {visible.map((p) => {
                 const cat = byCat[p.category]
                 const active = activeId === p.id
@@ -198,14 +235,18 @@ export function PlaceExplorer({
                       >
                         <span
                           className="grid size-9 shrink-0 place-items-center rounded-lg text-base"
-                          style={{ background: `color-mix(in oklch, ${cat?.color} 16%, transparent)` }}
+                          style={{
+                            background: `color-mix(in oklch, ${cat?.color} 16%, transparent)`,
+                          }}
                           aria-hidden
                         >
                           {cat?.icon}
                         </span>
                         <span className="min-w-0">
-                          <span className="block truncate font-medium">{p.name}</span>
-                          <span className="block truncate text-xs text-muted-foreground">
+                          <span className="block truncate font-medium">
+                            {p.name}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
                             {cat?.label} · {formatDistance(p.distance)}
                             {p.detail ? ` · ${p.detail}` : ''}
                           </span>
@@ -214,16 +255,36 @@ export function PlaceExplorer({
                       <div
                         className={cn(
                           'flex shrink-0 gap-1 transition-opacity',
-                          active ? 'opacity-100' : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100',
+                          active
+                            ? 'opacity-100'
+                            : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100',
                         )}
                       >
-                        <Button asChild variant="ghost" size="icon-sm" aria-label={`Walking directions to ${p.name}`}>
-                          <a href={osmDirectionsUrl(campus, p)} target="_blank" rel="noreferrer">
+                        <Button
+                          asChild
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Walking directions from campus centre to ${p.name}`}
+                        >
+                          <a
+                            href={osmDirectionsUrl(campus, p)}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
                             <Navigation />
                           </a>
                         </Button>
-                        <Button asChild variant="ghost" size="icon-sm" aria-label={`Open ${p.name} on OpenStreetMap`}>
-                          <a href={osmPlaceUrl(p.id)} target="_blank" rel="noreferrer">
+                        <Button
+                          asChild
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Open ${p.name} on OpenStreetMap`}
+                        >
+                          <a
+                            href={osmPlaceUrl(p.id)}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
                             <ExternalLink />
                           </a>
                         </Button>
