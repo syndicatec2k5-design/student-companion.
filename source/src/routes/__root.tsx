@@ -12,12 +12,16 @@ import { MonetagZoneAd } from '@/components/monetag-zone-ad'
 
 import '../styles.css'
 
+const testSite = import.meta.env.VITE_CAMPUS_TEST === true
+
 const siteName = 'Student Companion'
-const siteDescription = 'A free online companion that brings campus maps, study resources, student news and nearby places together for South African university students.'
+const siteDescription =
+  'A free online companion that brings campus maps, study resources, student news and nearby places together for South African university students.'
 
 export const Route = createRootRoute({
   head: () => ({
     meta: [
+      ...(testSite ? [{ name: 'robots', content: 'noindex, nofollow' }] : []),
       {
         charSet: 'utf-8',
       },
@@ -61,13 +65,15 @@ export const Route = createRootRoute({
         href: 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400..700&display=swap',
       },
     ],
-    scripts: [
-      {
-        async: true,
-        src: 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8727622635840251',
-        crossOrigin: 'anonymous',
-      },
-    ],
+    scripts: testSite
+      ? []
+      : [
+          {
+            async: true,
+            src: 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8727622635840251',
+            crossOrigin: 'anonymous',
+          },
+        ],
   }),
   shellComponent: RootDocument,
   notFoundComponent: NotFoundPage,
@@ -82,12 +88,22 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <body>
         <TooltipProvider>
           <CompanionProvider>
-            <MonetagServiceWorker />
-            <MonetagZoneAd />
+            {!testSite && (
+              <>
+                <MonetagServiceWorker />
+                <MonetagZoneAd />
+              </>
+            )}
             <div className="flex min-h-screen flex-col">
               <SiteHeader />
+              {testSite && (
+                <p className="border-b bg-muted px-4 py-2 text-center text-xs text-muted-foreground">
+                  CampusAI test site · Separate from the live Student Companion
+                  app
+                </p>
+              )}
               <main className="flex-1">{children}</main>
-              <AdsterraAds />
+              {!testSite && <AdsterraAds />}
               <SiteFooter />
             </div>
           </CompanionProvider>

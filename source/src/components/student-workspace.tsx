@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { CampusStudyExtras } from '@/components/campus-study-extras'
 import { Link } from '@tanstack/react-router'
 import {
   ArrowRight,
@@ -1166,6 +1167,7 @@ export function StudentWorkspace({ mode }: { mode: 'assistant' | 'tools' }) {
         </section>
       )}
 
+      {toolsOnly && <CampusStudyExtras />}
       <section aria-labelledby="coming-heading" className="mb-9">
         <div className="mb-4">
           <p className="text-xs font-bold tracking-[0.16em] text-primary uppercase">

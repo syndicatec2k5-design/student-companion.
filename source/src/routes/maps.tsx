@@ -7,6 +7,7 @@ import {
   PageHeader,
   PickUniversityPrompt,
 } from '@/components/page-header'
+import { CampusAreaGuide } from '@/components/campus-area-guide'
 import { PlaceExplorer } from '@/components/place-explorer'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -52,6 +53,7 @@ function CampusMaps() {
               </UniversityPicker>
             </div>
             <CampusDirectory university={university} campus={campus} />
+            <CampusAreaGuide university={university} campus={campus} />
             <PlaceExplorer
               key={`${university.id}:${campus.name}`}
               categories={campusCategories}

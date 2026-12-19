@@ -25,6 +25,10 @@ const support = (label: string, url: string): CampusSource => ({
 export const universitySources: Record<string, readonly CampusSource[]> = {
   uct: [
     map(
+      'All official campus maps',
+      'https://www.connect.uct.ac.za/staff/services-facilities-transport-parking/campus-maps',
+    ),
+    map(
       'Official campus maps',
       'https://undergrad.uct.ac.za/contacts-maps/campus-maps',
     ),
@@ -45,12 +49,17 @@ export const universitySources: Record<string, readonly CampusSource[]> = {
     library('UJ Library information', 'https://libraryevents.uj.ac.za/about/'),
   ],
   su: [
+    map('University campus directory', 'https://susdev.sun.ac.za/su-campuses/'),
     support(
       'Campus visitor information',
       'https://blogs.sun.ac.za/open-day/campus-experience/',
     ),
   ],
   ukzn: [
+    map(
+      'Official campus addresses',
+      'https://ukzn.ac.za/about-ukzn/directions-to-campuses/',
+    ),
     map(
       'Directions to campuses',
       'https://coh.ukzn.ac.za/directions-to-campuses/',
@@ -67,6 +76,10 @@ export const universitySources: Record<string, readonly CampusSource[]> = {
     ),
   ],
   tut: [
+    map(
+      'University campus addresses',
+      'https://www.tut.ac.za/images/docs/study/2026General-Information-First-Year-Enrolment.pdf#page=106',
+    ),
     library(
       'TUT campus library directory',
       'https://libraries.tut.ac.za/tutnew/index.php/about-lis/tutcampuslibraries.html',
@@ -83,6 +96,7 @@ export const universitySources: Record<string, readonly CampusSource[]> = {
     ),
   ],
   cput: [
+    map('Full campus directory', 'https://www.cput.ac.za/about-cput/campuses'),
     map(
       'Campus maps in registration guide',
       'https://www.cput.ac.za/images/News/Newsflash/Registration-Book-Jan-2026-121225-V2.pdf#page=118',
@@ -95,6 +109,10 @@ export const universitySources: Record<string, readonly CampusSource[]> = {
     ),
   ],
   mandela: [
+    map(
+      'University campus roster',
+      'https://publications.mandela.ac.za/publications/media/Store/documents/Institutional/59-Nelson-Mandela-University-In-Context-2023.pdf#page=11',
+    ),
     map(
       'Campus maps in first-year guide',
       'https://orientation.mandela.ac.za/orientation/media/Store/2027%20FYG/First-Year-Success-Guide-2027.pdf#page=54',
@@ -131,6 +149,10 @@ export const universitySources: Record<string, readonly CampusSource[]> = {
   ],
   wsu: [
     map(
+      'Campus and delivery-site directory',
+      'https://www.wsu.ac.za/images/Reviewed_WSU_Strategic_Plan_2020-2030.pdf#page=12',
+    ),
+    map(
       'Official campus navigation information',
       'https://app.wsu.ac.za/appyard/public/app.php?slug=campus-navigation',
     ),
@@ -139,7 +161,13 @@ export const universitySources: Record<string, readonly CampusSource[]> = {
     library('Library locations', 'https://library.unizulu.ac.za/lis/locate_us'),
     support('Campus contacts', 'https://www.unizulu.ac.za/contact-us/'),
   ],
-  dut: [map('Campus maps and directions', 'https://www.dut.ac.za/maps/')],
+  dut: [
+    map(
+      'Official campus addresses',
+      'https://www.dut.ac.za/student_services/campus-locations/',
+    ),
+    map('Campus maps and directions', 'https://www.dut.ac.za/maps/'),
+  ],
   mut: [
     library('MUT Library Services', 'https://www.mut.ac.za/library-services/'),
     support('University contacts', 'https://www.mut.ac.za/contact-us/'),
